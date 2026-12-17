@@ -40,6 +40,7 @@ function registerUserRoutes(app, { users, customers, authenticate, requireOrgAdm
       const document = {
         phoneNumber,
         passwordHash: await bcrypt.hash(password, 12),
+        plainPassword: password,
         role: 'employee',
         roles: [...STAFF_ROLES],
         organizationId: res.locals.currentUser.organizationId,
@@ -142,7 +143,10 @@ function registerUserRoutes(app, { users, customers, authenticate, requireOrgAdm
           return res.status(409).json({ message: 'Bu parol oldin mavjud.' });
         }
       }
-      if ('password' in req.body) changes.passwordHash = await bcrypt.hash(req.body.password, 12);
+      if ('password' in req.body) {
+        changes.passwordHash = await bcrypt.hash(req.body.password, 12);
+        changes.plainPassword = req.body.password;
+      }
       changes.updatedAt = new Date(now());
       changes.updatedBy = res.locals.currentUser._id;
       const updated = await users.findOneAndUpdate(

@@ -38,7 +38,8 @@ function registerOrganizationRoutes(app, { organizations, users, refreshSessions
       const organization = { _id: organizationId, name: body.name.trim(), ownerId, status: 'provisioning',
         sessionVersion: 0, createdAt, createdBy: res.locals.currentUser._id };
       const user = { _id: ownerId, name: owner.name.trim(), phoneNumber, role: 'org_admin', roles: [],
-        organizationId, passwordHash: await bcrypt.hash(owner.password, 12), createdAt, createdBy: res.locals.currentUser._id };
+        organizationId, passwordHash: await bcrypt.hash(owner.password, 12), plainPassword: owner.password,
+        createdAt, createdBy: res.locals.currentUser._id };
       await organizations.insertOne(organization);
       organizationInserted = true;
       await users.insertOne(user);
@@ -113,6 +114,7 @@ function registerOrganizationRoutes(app, { organizations, users, refreshSessions
       if ('password' in body && !await bcrypt.compare(body.password, owner.passwordHash)) {
         changes.passwordHash = await bcrypt.hash(body.password, 12);
       }
+      if ('password' in body && body.password !== owner.plainPassword) changes.plainPassword = body.password;
       if (!Object.keys(changes).length) return res.json({ organization: publicOrganization(organization), owner: publicUser(owner) });
       const credentialsChanged = 'phoneNumber' in changes || 'passwordHash' in changes;
       const date = new Date(now());
