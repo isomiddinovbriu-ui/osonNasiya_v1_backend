@@ -21,6 +21,68 @@
     { "name": "Catalog", "description": "Mahsulot guruhlari, bo'limlari va mahsulotlar" }
   ],
   "paths": {
+    "/organizations/{id}/owner": {
+      "patch": {
+        "tags": [
+          "Organizations"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{24}$"
+            }
+          }
+        ],
+        "summary": "Boshliq ma'lumotlarini yangilash (faqat super_admin)",
+        "description": "Ism, telefon va parol alohida yoki birga yuboriladi. Telefon butun tizimda yagona. Telefon yoki parol o'zgarsa, faqat shu boshliqning eski access/refresh sessiyalari bekor qilinadi. Faqat ism o'zgarsa sessiyalar saqlanadi. Bloklangan tashkilotni tahrirlash uning holatini o'zgartirmaydi.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateOrganizationOwnerRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Yangilandi",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "404": {
+            "description": "Tashkilot yoki boshliq topilmadi"
+          }
+        }
+      }
+    },
       "/organizations": {
       "post": {
         "tags": [
@@ -192,6 +254,70 @@
           },
           "404": {
             "description": "Topilmadi"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Organizations"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{24}$"
+            }
+          }
+        ],
+        "summary": "Tashkilot nomini yangilash (faqat super_admin)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateOrganizationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Yangilandi",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "organization": {
+                      "$ref": "#/components/schemas/Organization"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "404": {
+            "description": "Tashkilot yoki boshliq topilmadi"
           }
         }
       }
@@ -4311,6 +4437,45 @@
       }
     },
     "schemas": {
+        "UpdateOrganizationRequest": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "example": "Yangi nom"
+            }
+          }
+        },
+        "UpdateOrganizationOwnerRequest": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100,
+              "example": "Yangi nom"
+            },
+            "phoneNumber": {
+              "type": "string",
+              "example": "+998901234567"
+            },
+            "password": {
+              "type": "string",
+              "format": "password",
+              "minLength": 5,
+              "writeOnly": true,
+              "description": "UTF-8 formatida ko'pi bilan 72 bayt."
+            }
+          }
+        },
         "Organization": {
           "type": "object",
           "properties": {

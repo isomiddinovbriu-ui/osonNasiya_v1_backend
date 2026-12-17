@@ -40,6 +40,8 @@ Eski `seed:demo`, `seed:catalog`, `seed:regions` buyruqlari yangi tashkilot mode
 | Tashkilot va bitta boshliq yaratish | `POST /organizations` | super_admin |
 | Tashkilotlar ro'yxati | `GET /organizations?page=1&limit=20` | super_admin |
 | Tashkilot va boshliq | `GET /organizations/:id` | super_admin |
+| Tashkilot nomini tahrirlash | `PATCH /organizations/:id` | super_admin |
+| Boshliq ismi, telefoni yoki parolini tahrirlash | `PATCH /organizations/:id/owner` | super_admin |
 | Bloklash / faollashtirish | `PATCH /organizations/:id/status` | super_admin |
 | Xodim yaratish / ro'yxat | `POST /users`, `GET /users` | org_admin |
 | Xodimni olish / tahrirlash / o'chirish | `GET/PATCH/DELETE /users/:id` | org_admin |
@@ -52,6 +54,10 @@ Tashkilot yaratish:
 ```json
 {"name":"Tashkilot A","owner":{"name":"Boshliq","phoneNumber":"+998901234567","password":"your-password"}}
 ```
+
+Tashkilot nomini yangilash: `PATCH /organizations/:id` ga `{"name":"Yangi tashkilot nomi"}` yuboring.
+
+Boshliqni yangilash: `PATCH /organizations/:id/owner` ga `{"name":"Yangi ism","phoneNumber":"+998901234569","password":"new-password"}` yuboring. Maydonlar alohida yoki birga yuboriladi; kamida bittasi kerak. Telefon band bo'lsa `409`, noma'lum maydon yoki noto'g'ri qiymat uchun `400`, mavjud bo'lmagan tashkilot/boshliq uchun `404`, super admindan boshqa foydalanuvchi uchun `403` qaytadi. Telefon yoki parol haqiqatan o'zgarsa faqat boshliqning eski sessiyalari bekor qilinadi; yangi ma'lumotlar bilan qayta kirish kerak. Faqat ism o'zgarsa sessiya saqlanadi. Javoblarda parol va uning xeshi ko'rsatilmaydi.
 
 Xodim yaratish:
 

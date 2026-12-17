@@ -23,7 +23,9 @@ function createAuthMiddleware({ users, organizations, refreshSessions, jwtSecret
           _id: new ObjectId(payload.sid), userId: user._id, revokedAt: null,
           expiresAt: { $gt: new Date(now()) },
         });
-        if (!session) return res.status(401).json({ message: 'Sessiya tugadi.' });
+        if (!session || (session.credentialVersion ?? 0) !== (user.credentialVersion ?? 0)) {
+          return res.status(401).json({ message: 'Sessiya tugadi.' });
+        }
         res.locals.session = session;
       }
       const readOnly = ['GET', 'HEAD'].includes(req.method);

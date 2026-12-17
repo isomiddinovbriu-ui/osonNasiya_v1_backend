@@ -9,6 +9,13 @@ function publicOrganization(value) {
     createdAt: value.createdAt, updatedAt: value.updatedAt ?? null };
 }
 
+function validPatch(body, fields) {
+  return body && typeof body === 'object' && !Array.isArray(body) && Object.keys(body).length > 0 &&
+    Object.keys(body).every((key) => fields.includes(key));
+}
+
+function validName(value) { return typeof value === 'string' && value.trim().length > 0 && value.trim().length <= 100; }
+
 function registerOrganizationRoutes(app, { organizations, users, refreshSessions, authenticate, requireSuperAdmin, logger, now }) {
   app.post('/organizations', authenticate, requireSuperAdmin, async (req, res) => {
     const body = req.body;
@@ -65,6 +72,66 @@ function registerOrganizationRoutes(app, { organizations, users, refreshSessions
     if (!organization) return res.status(404).json({ message: 'Tashkilot topilmadi.' });
     const owner = await users.findOne({ _id: organization.ownerId, organizationId: organization._id });
     return res.json({ organization: publicOrganization(organization), owner: owner ? publicUser(owner) : null });
+  });
+
+  app.patch('/organizations/:id', authenticate, requireSuperAdmin, async (req, res) => {
+    if (!/^[a-f\d]{24}$/i.test(req.params.id) || !validPatch(req.body, ['name']) || !validName(req.body.name)) {
+      return res.status(400).json({ message: 'Tashkilot ID va nomini to‘g‘ri kiriting (1–100 belgi).' });
+    }
+    const organization = await organizations.findOneAndUpdate({ _id: new ObjectId(req.params.id) }, {
+      $set: { name: req.body.name.trim(), updatedAt: new Date(now()), updatedBy: res.locals.currentUser._id },
+    }, { returnDocument: 'after' });
+    if (!organization) return res.status(404).json({ message: 'Tashkilot topilmadi.' });
+    return res.json({ organization: publicOrganization(organization) });
+  });
+
+  app.patch('/organizations/:id/owner', authenticate, requireSuperAdmin, async (req, res) => {
+    const body = req.body;
+    if (!/^[a-f\d]{24}$/i.test(req.params.id) || !validPatch(body, ['name', 'phoneNumber', 'password']) ||
+        ('name' in body && !validName(body.name)) ||
+        ('phoneNumber' in body && !normalizePhone(body.phoneNumber)) ||
+        ('password' in body && !validPassword(body.password))) {
+      return res.status(400).json({ message: 'Boshliq ismi, telefon yoki parolni to‘g‘ri kiriting. Ism 1–100 belgi, parol kamida 5 belgi va ko‘pi bilan 72 bayt.' });
+    }
+    try {
+      const organization = await organizations.findOne({ _id: new ObjectId(req.params.id) });
+      if (!organization) return res.status(404).json({ message: 'Tashkilot topilmadi.' });
+      const filter = { _id: organization.ownerId, organizationId: organization._id, role: 'org_admin', deletedAt: { $exists: false } };
+      const owner = await users.findOne(filter);
+      if (!owner) return res.status(404).json({ message: 'Tashkilot boshlig‘i topilmadi.' });
+      const changes = {};
+      if ('name' in body && body.name.trim() !== owner.name) changes.name = body.name.trim();
+      if ('phoneNumber' in body) {
+        const phoneNumber = normalizePhone(body.phoneNumber);
+        if (phoneNumber !== owner.phoneNumber) {
+          if (await users.findOne({ phoneNumber, _id: { $ne: owner._id } })) {
+            return res.status(409).json({ message: 'Bu telefon raqami band.' });
+          }
+          changes.phoneNumber = phoneNumber;
+        }
+      }
+      if ('password' in body && !await bcrypt.compare(body.password, owner.passwordHash)) {
+        changes.passwordHash = await bcrypt.hash(body.password, 12);
+      }
+      if (!Object.keys(changes).length) return res.json({ organization: publicOrganization(organization), owner: publicUser(owner) });
+      const credentialsChanged = 'phoneNumber' in changes || 'passwordHash' in changes;
+      const date = new Date(now());
+      const updated = await users.findOneAndUpdate(filter, {
+        $set: { ...changes, updatedAt: date, updatedBy: res.locals.currentUser._id },
+        ...(credentialsChanged && { $inc: { credentialVersion: 1 } }),
+      }, { returnDocument: 'after' });
+      if (!updated) return res.status(404).json({ message: 'Tashkilot boshlig‘i topilmadi.' });
+      if (credentialsChanged) {
+        await refreshSessions.updateMany({ userId: updated._id, revokedAt: null,
+          $or: [{ credentialVersion: { $lt: updated.credentialVersion } }, { credentialVersion: { $exists: false } }],
+        }, { $set: { revokedAt: date } });
+      }
+      return res.json({ organization: publicOrganization(organization), owner: publicUser(updated) });
+    } catch (error) {
+      if (error.code === 11000) return res.status(409).json({ message: 'Bu telefon raqami band.' });
+      logger.error('Tashkilot boshlig‘ini yangilashda xatolik:', error);
+      return res.status(500).json({ message: 'Serverda xatolik yuz berdi.' });
+    }
   });
 
   app.patch('/organizations/:id/status', authenticate, requireSuperAdmin, async (req, res) => {

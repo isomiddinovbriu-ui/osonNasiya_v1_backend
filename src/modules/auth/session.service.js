@@ -31,6 +31,7 @@ async function createSession(refreshSessions, user, clientType, now, activeMode 
     _id: new ObjectId(), userId: user._id, role: user.role, clientType, activeMode,
     organizationId: user.organizationId ?? null,
     organizationVersion,
+    credentialVersion: user.credentialVersion ?? 0,
     tokenHash: hashRefreshToken(refreshToken), createdAt, lastUsedAt: createdAt,
     expiresAt, revokedAt: null,
   };
@@ -53,6 +54,7 @@ async function rotateSession(refreshSessions, users, refreshToken, now, organiza
   const user = await users.findOne({ _id: session.userId });
   const organization = user?.organizationId && await organizations.findOne({ _id: user.organizationId });
   if (!user || user.deletedAt || !ROLES.has(user.role) || user.role !== session.role ||
+      (session.credentialVersion ?? 0) !== (user.credentialVersion ?? 0) ||
       user.role !== 'super_admin' && (!organization || organization.status !== 'active' ||
         String(session.organizationId) !== String(user.organizationId) || session.organizationVersion !== organization.sessionVersion)) {
     await refreshSessions.updateOne({ _id: session._id }, { $set: { revokedAt: currentTime } });
