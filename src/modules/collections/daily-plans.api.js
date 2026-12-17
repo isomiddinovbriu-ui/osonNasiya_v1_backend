@@ -1,3 +1,4 @@
+const { hasRole, hasAnyRole } = require('../../constants/roles');
 const { ObjectId } = require('mongodb');
 const { localDate, validDate } = require('../reports/reports.service');
 
@@ -25,7 +26,7 @@ async function closeExpiredPlans(dailyPlans, nowDate) {
 function registerDailyPlanRoutes(app, { authenticate, dailyPlans, regions, customers, logger, now }) {
   app.post('/daily-plans', authenticate, async (req, res) => {
     const actor = res.locals.currentUser;
-    if (actor.role !== 'yiguvchi') return res.status(403).json({ message: 'Rejani faqat yig‘uvchi ochadi.' });
+    if (!hasRole(actor, 'yiguvchi')) return res.status(403).json({ message: 'Rejani faqat yig‘uvchi ochadi.' });
     const body = req.body;
     if (!body || typeof body !== 'object' || Array.isArray(body) ||
         Object.keys(body).some((key) => !['regionId', 'date'].includes(key)) ||
@@ -75,17 +76,17 @@ function registerDailyPlanRoutes(app, { authenticate, dailyPlans, regions, custo
 
   app.get('/daily-plans', authenticate, async (req, res) => {
     const actor = res.locals.currentUser;
-    if (!['yiguvchi', 'super_admin'].includes(actor.role)) return res.status(403).json({ message: 'Ruxsat yo‘q.' });
+    if (!hasAnyRole(actor, ['yiguvchi', 'org_admin'])) return res.status(403).json({ message: 'Ruxsat yo‘q.' });
     const { date, regionId, ownerId } = req.query;
     if (Object.keys(req.query).some((key) => !['date', 'regionId', 'ownerId'].includes(key)) ||
         (date !== undefined && !validDate(date)) ||
         (regionId !== undefined && !ObjectId.isValid(regionId)) ||
         (ownerId !== undefined && !ObjectId.isValid(ownerId))) return res.status(400).json({ message: 'Filtr noto‘g‘ri.' });
-    if (actor.role === 'yiguvchi' && ownerId && ownerId.toLowerCase() !== actor._id.toString()) return res.status(403).json({ message: 'Faqat o‘z rejalaringizni ko‘rasiz.' });
+    if (hasRole(actor, 'yiguvchi') && ownerId && ownerId.toLowerCase() !== actor._id.toString()) return res.status(403).json({ message: 'Faqat o‘z rejalaringizni ko‘rasiz.' });
     try {
       const nowDate = new Date(now());
       await closeExpiredPlans(dailyPlans, nowDate);
-      const filter = { ...(actor.role === 'yiguvchi' ? { ownerId: actor._id } : ownerId ? { ownerId: new ObjectId(ownerId) } : {}),
+      const filter = { ...(hasRole(actor, 'yiguvchi') ? { ownerId: actor._id } : ownerId ? { ownerId: new ObjectId(ownerId) } : {}),
         ...(date && { date }), ...(regionId && { regionId: new ObjectId(regionId) }) };
       const plans = await dailyPlans.find(filter).sort({ date: -1, createdAt: -1, _id: -1 }).toArray();
       return res.json({ plans: plans.map((plan) => publicPlan(plan, localDate(nowDate))) });
@@ -97,14 +98,14 @@ function registerDailyPlanRoutes(app, { authenticate, dailyPlans, regions, custo
 
   app.get('/daily-plans/:id', authenticate, async (req, res) => {
     const actor = res.locals.currentUser;
-    if (!['yiguvchi', 'super_admin'].includes(actor.role)) return res.status(403).json({ message: 'Ruxsat yo‘q.' });
+    if (!hasAnyRole(actor, ['yiguvchi', 'org_admin'])) return res.status(403).json({ message: 'Ruxsat yo‘q.' });
     if (!ObjectId.isValid(req.params.id)) return res.status(400).json({ message: 'Reja ID noto‘g‘ri.' });
     try {
       const nowDate = new Date(now());
       await closeExpiredPlans(dailyPlans, nowDate);
       const plan = await dailyPlans.findOne({ _id: new ObjectId(req.params.id) });
       if (!plan) return res.status(404).json({ message: 'Reja topilmadi.' });
-      if (actor.role === 'yiguvchi' && !plan.ownerId.equals(actor._id)) return res.status(403).json({ message: 'Ruxsat yo‘q.' });
+      if (hasRole(actor, 'yiguvchi') && !plan.ownerId.equals(actor._id)) return res.status(403).json({ message: 'Ruxsat yo‘q.' });
       return res.json({ plan: publicPlan(plan, localDate(nowDate)) });
     } catch (error) {
       logger.error('Kunlik rejani olishda xatolik:', error);
@@ -114,7 +115,7 @@ function registerDailyPlanRoutes(app, { authenticate, dailyPlans, regions, custo
 
   app.get('/daily-plans/:id/customers', authenticate, async (req, res) => {
     const actor = res.locals.currentUser;
-    if (!['yiguvchi', 'super_admin'].includes(actor.role)) return res.status(403).json({ message: 'Ruxsat yo‘q.' });
+    if (!hasAnyRole(actor, ['yiguvchi', 'org_admin'])) return res.status(403).json({ message: 'Ruxsat yo‘q.' });
     if (!ObjectId.isValid(req.params.id)) return res.status(400).json({ message: 'Reja ID noto‘g‘ri.' });
     const page = req.query.page === undefined ? 1 : Number(req.query.page);
     const limit = req.query.limit === undefined ? 20 : Number(req.query.limit);
@@ -128,7 +129,7 @@ function registerDailyPlanRoutes(app, { authenticate, dailyPlans, regions, custo
     try {
       const plan = await dailyPlans.findOne({ _id: new ObjectId(req.params.id) });
       if (!plan) return res.status(404).json({ message: 'Reja topilmadi.' });
-      if (actor.role === 'yiguvchi' && !plan.ownerId.equals(actor._id)) return res.status(403).json({ message: 'Ruxsat yo‘q.' });
+      if (hasRole(actor, 'yiguvchi') && !plan.ownerId.equals(actor._id)) return res.status(403).json({ message: 'Ruxsat yo‘q.' });
       const filter = { regionId: plan.regionId };
       if (search !== undefined) {
         const value = search.trim();
@@ -155,7 +156,7 @@ function registerDailyPlanRoutes(app, { authenticate, dailyPlans, regions, custo
   for (const action of ['close', 'reopen']) {
     app.post(`/daily-plans/:id/${action}`, authenticate, async (req, res) => {
       const actor = res.locals.currentUser;
-      if (actor.role !== 'yiguvchi') return res.status(403).json({ message: 'Ruxsat yo‘q.' });
+      if (!hasRole(actor, 'yiguvchi')) return res.status(403).json({ message: 'Ruxsat yo‘q.' });
       if (!ObjectId.isValid(req.params.id) || req.body && Object.keys(req.body).length) return res.status(400).json({ message: 'So‘rov noto‘g‘ri.' });
       const nowDate = new Date(now());
       const today = localDate(nowDate);

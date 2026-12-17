@@ -1,3 +1,4 @@
+const { hasRole, hasAnyRole } = require('../../constants/roles');
 const { ObjectId } = require('mongodb');
 const { localDate, collectionWorkItem } = require('../reports/reports.service');
 
@@ -14,8 +15,8 @@ function matchesBucket(item, bucket) {
 function registerWorklistRoutes(app, { authenticate, customers, logger, now }) {
   app.get('/collections/worklist', authenticate, async (req, res) => {
     const actor = res.locals.currentUser;
-    if (!['super_admin', 'yiguvchi'].includes(actor.role)) {
-      return res.status(403).json({ message: 'Ish ro‘yxati faqat yig‘uvchi yoki super_admin uchun.' });
+    if (!hasAnyRole(actor, ['org_admin', 'yiguvchi'])) {
+      return res.status(403).json({ message: 'Ish ro‘yxati faqat yig‘uvchi yoki org_admin uchun.' });
     }
     const query = req.query;
     if (Object.keys(query).some((key) => !['bucket', 'assignedTo', 'page', 'limit'].includes(key)) ||
@@ -33,10 +34,10 @@ function registerWorklistRoutes(app, { authenticate, customers, logger, now }) {
     if (page === null || limit === null || !Number.isSafeInteger((page - 1) * limit)) {
       return res.status(400).json({ message: 'page yoki limit noto‘g‘ri.' });
     }
-    if (actor.role === 'yiguvchi' && query.assignedTo && query.assignedTo.toLowerCase() !== actor._id.toString()) {
+    if (hasRole(actor, 'yiguvchi') && query.assignedTo && query.assignedTo.toLowerCase() !== actor._id.toString()) {
       return res.status(403).json({ message: 'Faqat o‘zingizga biriktirilgan mijozlarni ko‘ra olasiz.' });
     }
-    const assignedTo = actor.role === 'yiguvchi' ? actor._id : query.assignedTo ? new ObjectId(query.assignedTo) : null;
+    const assignedTo = hasRole(actor, 'yiguvchi') ? actor._id : query.assignedTo ? new ObjectId(query.assignedTo) : null;
     const asOfDate = localDate(new Date(now()));
     try {
       const filter = { remainingBalance: { $gt: 0 }, ...(assignedTo && { assignedTo }) };

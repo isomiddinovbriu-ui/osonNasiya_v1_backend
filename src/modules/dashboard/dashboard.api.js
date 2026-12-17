@@ -1,3 +1,4 @@
+const { isAdmin, hasAnyRole } = require('../../constants/roles');
 const { ObjectId } = require('mongodb');
 const { TIMEZONE, parsePeriod, outstandingByMonth, dueForPeriod, addPayment, newBucket, publicBucket,
   newSalesPeriod, addSalesPayment, newSalesCustomerSets, finishSalesPeriod } = require('./dashboard.service');
@@ -19,7 +20,7 @@ function customerSearch(query) {
 
 function registerDashboardRoutes(app, { authenticate, customers, payments, logger, now }) {
   function allowed(req, res, next) {
-    if (res.locals.currentUser.role === 'product_creator') return res.status(403).json({ message: 'Bu amal uchun ruxsat yo‘q.' });
+    if (!hasAnyRole(res.locals.currentUser, ['org_admin', 'sotuvchi', 'yiguvchi'])) return res.status(403).json({ message: 'Bu amal uchun ruxsat yo‘q.' });
     next();
   }
 
@@ -27,9 +28,9 @@ function registerDashboardRoutes(app, { authenticate, customers, payments, logge
     const allowedFields = new Set(['month', 'date', employeeField, 'regionId']);
     if (Object.keys(req.query).some((key) => !allowedFields.has(key))) throw new Error('Noma’lum parametr.');
     const period = parsePeriod(req.query, now);
-    const admin = res.locals.currentUser.role === 'super_admin';
+    const admin = isAdmin(res.locals.currentUser);
     if (!admin && (req.query[employeeField] !== undefined || req.query.regionId !== undefined)) {
-      const error = new Error('Xodim va hudud filtrlari faqat super_admin uchun.');
+      const error = new Error('Xodim va hudud filtrlari faqat org_admin uchun.');
       error.status = 403;
       throw error;
     }

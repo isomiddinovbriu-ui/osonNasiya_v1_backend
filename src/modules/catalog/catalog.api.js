@@ -1,3 +1,4 @@
+const { hasAnyRole } = require('../../constants/roles');
 const crypto = require('node:crypto');
 const multer = require('multer');
 const { ObjectId } = require('mongodb');
@@ -55,8 +56,8 @@ function parseWarrantyMonths(value) {
 
 function registerCatalogRoutes(app, { authenticate, productCategories: categories, products, customers, counters, imageStorage, logger, now }) {
   function editor(_req, res, next) {
-    if (!['product_creator', 'super_admin'].includes(res.locals.currentUser.role)) {
-      return res.status(403).json({ message: 'Bu amal uchun product_creator yoki super_admin roli kerak.' });
+    if (!hasAnyRole(res.locals.currentUser, ['product_creator', 'org_admin'])) {
+      return res.status(403).json({ message: 'Bu amal uchun product_creator yoki org_admin roli kerak.' });
     }
     next();
   }
@@ -290,13 +291,14 @@ function registerCatalogRoutes(app, { authenticate, productCategories: categorie
     }
   });
 
-  app.get('/api/public/files/:publicId', async (req, res) => {
+  app.get('/api/public/files/:publicId', authenticate, async (req, res) => {
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(req.params.publicId)) return res.sendStatus(404);
     try {
       const product = await products.findOne({ 'images.publicId': req.params.publicId });
       if (!product) return res.sendStatus(404);
       const image = product.images.find((item) => item.publicId === req.params.publicId);
       const stream = await imageStorage.getObject(image.objectName);
+      res.set('Cache-Control', 'private, no-store');
       res.set('Content-Type', image.mime);
       res.set('Content-Length', String(image.size));
       res.set('Content-Disposition', 'inline');

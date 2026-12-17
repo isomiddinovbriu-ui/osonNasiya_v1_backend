@@ -1,8 +1,9 @@
 const jwt = require('jsonwebtoken');
 const { ObjectId } = require('mongodb');
 const { ROLES } = require('../constants/roles');
+const { organizationContext } = require('./organization-scope');
 
-function createAuthMiddleware({ users, refreshSessions, jwtSecret, logger, now = Date.now }) {
+function createAuthMiddleware({ users, organizations, refreshSessions, jwtSecret, logger, now = Date.now }) {
   async function authenticate(req, res, next) {
     const token = req.get('Authorization')?.match(/^Bearer (.+)$/)?.[1];
     if (!token) return res.status(401).json({ message: 'Token topilmadi.' });
@@ -23,9 +24,24 @@ function createAuthMiddleware({ users, refreshSessions, jwtSecret, logger, now =
           expiresAt: { $gt: new Date(now()) },
         });
         if (!session) return res.status(401).json({ message: 'Sessiya tugadi.' });
+        res.locals.session = session;
+      }
+      if (user.role !== 'super_admin') {
+        if (!payload.sid || !user.organizationId) return res.status(401).json({ message: 'Sessiya tugadi.' });
+        const organization = await organizations.findOne({ _id: user.organizationId });
+        if (!organization || organization.status !== 'active') {
+          return res.status(403).json({ message: 'Tashkilot bloklangan.', reason: organization?.blockReason ?? null });
+        }
+        if (res.locals.session.organizationVersion !== organization.sessionVersion ||
+            String(res.locals.session.organizationId) !== String(user.organizationId)) {
+          return res.status(401).json({ message: 'Sessiya tugadi.' });
+        }
+        res.locals.organization = organization;
+      } else if (!req.path.startsWith('/auth/') && !req.path.startsWith('/organizations')) {
+        return res.status(403).json({ message: 'Bu amal tashkilot foydalanuvchilari uchun.' });
       }
       res.locals.currentUser = user;
-      return next();
+      return organizationContext.run({ organizationId: user.organizationId }, next);
     } catch (error) {
       if (error instanceof jwt.JsonWebTokenError || error instanceof jwt.TokenExpiredError) {
         return res.status(401).json({ message: 'Sessiya tugadi.' });
@@ -42,7 +58,12 @@ function createAuthMiddleware({ users, refreshSessions, jwtSecret, logger, now =
     return next();
   }
 
-  return { authenticate, requireSuperAdmin };
+  function requireOrgAdmin(_req, res, next) {
+    if (res.locals.currentUser.role !== 'org_admin') return res.status(403).json({ message: 'Bu amal tashkilot boshlig‘i uchun.' });
+    return next();
+  }
+
+  return { authenticate, requireSuperAdmin, requireOrgAdmin };
 }
 
 module.exports = { createAuthMiddleware };

@@ -1,6 +1,7 @@
 const crypto = require('node:crypto');
 const jwt = require('jsonwebtoken');
 const { ObjectId } = require('mongodb');
+const { ROLES } = require('../../constants/roles');
 
 const ACCESS_SECONDS = 15 * 60;
 const REFRESH_MS = 30 * 24 * 60 * 60 * 1000;
@@ -22,12 +23,14 @@ function refreshCookie(token, { secure = true, maxAge = REFRESH_MS } = {}) {
   return parts.join('; ');
 }
 
-async function createSession(refreshSessions, user, clientType, now) {
+async function createSession(refreshSessions, user, clientType, now, activeMode = null, organizationVersion = null) {
   const refreshToken = newRefreshToken();
   const createdAt = new Date(now());
   const expiresAt = new Date(createdAt.getTime() + REFRESH_MS);
   const session = {
-    _id: new ObjectId(), userId: user._id, role: user.role, clientType,
+    _id: new ObjectId(), userId: user._id, role: user.role, clientType, activeMode,
+    organizationId: user.organizationId ?? null,
+    organizationVersion,
     tokenHash: hashRefreshToken(refreshToken), createdAt, lastUsedAt: createdAt,
     expiresAt, revokedAt: null,
   };
@@ -35,7 +38,7 @@ async function createSession(refreshSessions, user, clientType, now) {
   return { refreshToken, session };
 }
 
-async function rotateSession(refreshSessions, users, refreshToken, now) {
+async function rotateSession(refreshSessions, users, refreshToken, now, organizations) {
   if (!validRefreshToken(refreshToken)) return null;
   const oldHash = hashRefreshToken(refreshToken);
   const currentTime = new Date(now());
@@ -48,7 +51,10 @@ async function rotateSession(refreshSessions, users, refreshToken, now) {
   );
   if (!session) return null;
   const user = await users.findOne({ _id: session.userId });
-  if (!user || user.deletedAt || user.role !== session.role) {
+  const organization = user?.organizationId && await organizations.findOne({ _id: user.organizationId });
+  if (!user || user.deletedAt || !ROLES.has(user.role) || user.role !== session.role ||
+      user.role !== 'super_admin' && (!organization || organization.status !== 'active' ||
+        String(session.organizationId) !== String(user.organizationId) || session.organizationVersion !== organization.sessionVersion)) {
     await refreshSessions.updateOne({ _id: session._id }, { $set: { revokedAt: currentTime } });
     return null;
   }

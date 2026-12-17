@@ -11,6 +11,7 @@ const { migratePayments } = require('./modules/payments/payments.migrate');
 const { backfillPaymentAllocations } = require('./modules/payments/payment-allocations');
 const { seedPaymentApps } = require('./modules/payments/payment-apps.seed');
 const { closeExpiredPlans } = require('./modules/collections/daily-plans.api');
+const { prepareOrganizationIndexes } = require('./modules/organizations/organizations.indexes');
 
 async function start() {
   const config = readConfig();
@@ -18,6 +19,7 @@ async function start() {
   try {
     await client.connect();
     const users = client.db().collection('users');
+    const organizations = client.db().collection('organizations');
     const loginRequests = client.db().collection('login_requests');
     const refreshSessions = client.db().collection('refresh_sessions');
     const regions = client.db().collection('regions');
@@ -35,12 +37,15 @@ async function start() {
     const paymentApps = client.db().collection('payment_apps');
     const imageStorage = createProductStorage(config);
     await seedSuperAdmin(users, config);
-    await users.createIndex({ login: 1 }, { unique: true });
+    if (await users.countDocuments({ role: { $ne: 'super_admin' }, organizationId: { $exists: false } })) {
+      throw new Error('Eski ma’lumotlar bor. API serverni to‘xtatib, npm run reset:organizations -- --apply buyrug‘ini bajaring.');
+    }
+    await prepareOrganizationIndexes(users, organizations);
     await loginRequests.createIndex({ createdAt: -1 });
     await refreshSessions.createIndex({ tokenHash: 1 }, { unique: true });
     await refreshSessions.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
     await refreshSessions.createIndex({ userId: 1, revokedAt: 1 });
-    await regions.createIndex({ nameKey: 1 }, { unique: true });
+    await regions.createIndex({ organizationId: 1, nameKey: 1 }, { unique: true });
     await customers.createIndex({ regionId: 1, createdAt: -1 });
     await customers.createIndex({ assignedTo: 1, createdAt: -1 });
     await customers.createIndex({ assignedTo: 1, remainingBalance: 1, mijoz_id: 1 });
@@ -72,11 +77,12 @@ async function start() {
     await migratePayments(customers, payments);
     await backfillPaymentAllocations(customers, payments);
     await seedPaymentApps(paymentApps);
-    await productCategories.createIndex({ parentId: 1, nameKey: 1 }, { unique: true });
+    await productCategories.createIndex({ organizationId: 1, parentId: 1, nameKey: 1 }, { unique: true });
     await products.createIndex({ categoryId: 1, createdAt: -1 });
     await prepareProductIds(products, counters);
 
     const app = createApp({
+      organizations,
       users,
       loginRequests,
       refreshSessions,

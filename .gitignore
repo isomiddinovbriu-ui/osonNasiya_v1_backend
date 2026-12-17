@@ -16,3 +16,5 @@ test/*
 package-lock.json
 README.md
 README.md
+!README.md
+!test/organizations.test.cjs

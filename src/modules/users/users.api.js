@@ -3,6 +3,7 @@ const crypto = require('node:crypto');
 const multer = require('multer');
 const { ObjectId } = require('mongodb');
 const { STAFF_ROLES } = require('../../constants/roles');
+const { normalizePhone, validPassword } = require('../auth/phone');
 const { publicUser } = require('./users.presenter');
 
 const uploadAvatar = multer({ storage: multer.memoryStorage(), limits: { files: 1, fileSize: 5 * 1024 * 1024 } });
@@ -14,32 +15,34 @@ function imageType(buffer) {
   return null;
 }
 
-function registerUserRoutes(app, { users, customers, authenticate, requireSuperAdmin, imageStorage, logger, now }) {
-  const activeStaff = { role: { $in: [...STAFF_ROLES] }, deletedAt: { $exists: false } };
-  app.post('/users', authenticate, requireSuperAdmin, async (req, res) => {
-    const login = typeof req.body?.login === 'string' ? req.body.login.trim().toLowerCase() : '';
+function registerUserRoutes(app, { users, customers, authenticate, requireOrgAdmin, imageStorage, logger, now }) {
+  const activeStaff = { role: 'employee', deletedAt: { $exists: false } };
+  app.post('/users', authenticate, requireOrgAdmin, async (req, res) => {
+    const phoneNumber = normalizePhone(req.body?.phoneNumber);
     const password = typeof req.body?.password === 'string' ? req.body.password : '';
-    const role = req.body?.role;
     const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
     const description = req.body?.description === undefined ? '' : req.body.description;
-    if (!login || login.length > 100 || !/^\d{5}$/.test(password) ||
-        !STAFF_ROLES.has(role) || !name || name.length > 100 ||
+    if (!phoneNumber || !validPassword(password) ||
+        Object.keys(req.body || {}).some((key) => !['phoneNumber', 'password', 'name', 'description'].includes(key)) ||
+        !name || name.length > 100 ||
         typeof description !== 'string' || description.length > 1000) {
-      return res.status(400).json({ message: 'Login, ism, 5 xonali raqamli parol va to‘g‘ri rolni kiriting.' });
+      return res.status(400).json({ message: 'Telefon, ism va parolni kiriting (kamida 5 belgi, ko‘pi bilan 72 bayt). Rollar avtomatik beriladi.' });
     }
 
     try {
-      const existing = await users.findOne({ login });
+      const existing = await users.findOne({ phoneNumber });
       if (existing) {
         const samePassword = await bcrypt.compare(password, existing.passwordHash);
         return res.status(409).json({ message: samePassword
-          ? 'Bu login va parol oldin mavjud.'
-          : 'Bu login allaqachon mavjud.' });
+          ? 'Bu telefon va parol oldin mavjud.'
+          : 'Bu telefon allaqachon mavjud.' });
       }
       const document = {
-        login,
+        phoneNumber,
         passwordHash: await bcrypt.hash(password, 12),
-        role,
+        role: 'employee',
+        roles: [...STAFF_ROLES],
+        organizationId: res.locals.currentUser.organizationId,
         name,
         description: description.trim(),
         createdAt: new Date(now()),
@@ -49,14 +52,14 @@ function registerUserRoutes(app, { users, customers, authenticate, requireSuperA
       return res.status(201).json({ user: publicUser({ ...document, _id: result.insertedId }) });
     } catch (error) {
       if (error.code === 11000) {
-        return res.status(409).json({ message: 'Bu login allaqachon mavjud.' });
+        return res.status(409).json({ message: 'Bu telefon allaqachon mavjud.' });
       }
       logger.error('Foydalanuvchi yaratishda xatolik:', error);
       return res.status(500).json({ message: 'Serverda xatolik yuz berdi.' });
     }
   });
 
-  app.get('/users', authenticate, requireSuperAdmin, async (req, res) => {
+  app.get('/users', authenticate, requireOrgAdmin, async (req, res) => {
     const search = req.query.search;
     if (search !== undefined && (typeof search !== 'string' || !search.trim() || search.trim().length > 100)) {
       return res.status(400).json({ message: 'Qidiruv so‘zini to‘g‘ri kiriting (100 belgigacha).' });
@@ -65,10 +68,10 @@ function registerUserRoutes(app, { users, customers, authenticate, requireSuperA
       const filter = { ...activeStaff };
       if (search !== undefined) {
         const pattern = new RegExp(search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-        filter.$or = [{ name: pattern }, { login: pattern }];
+        filter.$or = [{ name: pattern }, { phoneNumber: pattern }];
       }
       const staff = await users.find(filter)
-        .project({ login: 1, role: 1, name: 1, description: 1, avatar: 1, createdAt: 1, updatedAt: 1 })
+        .project({ phoneNumber: 1, role: 1, roles: 1, organizationId: 1, name: 1, description: 1, avatar: 1, createdAt: 1, updatedAt: 1 })
         .sort({ createdAt: -1 })
         .toArray();
       return res.json({ users: staff.map(publicUser) });
@@ -78,7 +81,7 @@ function registerUserRoutes(app, { users, customers, authenticate, requireSuperA
     }
   });
 
-  app.get('/users/:id', authenticate, requireSuperAdmin, async (req, res) => {
+  app.get('/users/:id', authenticate, requireOrgAdmin, async (req, res) => {
     if (!ObjectId.isValid(req.params.id)) {
       return res.status(400).json({ message: 'Foydalanuvchi ID noto‘g‘ri.' });
     }
@@ -95,7 +98,7 @@ function registerUserRoutes(app, { users, customers, authenticate, requireSuperA
     }
   });
 
-  app.patch('/users/:id', authenticate, requireSuperAdmin, async (req, res) => {
+  app.patch('/users/:id', authenticate, requireOrgAdmin, async (req, res) => {
     if (!ObjectId.isValid(req.params.id)) {
       return res.status(400).json({ message: 'Foydalanuvchi ID noto‘g‘ri.' });
     }
@@ -103,17 +106,16 @@ function registerUserRoutes(app, { users, customers, authenticate, requireSuperA
       return res.status(400).json({ message: 'O‘zgartiriladigan maydonlarni kiriting.' });
     }
 
-    const allowedFields = new Set(['login', 'password', 'role', 'name', 'description']);
+    const allowedFields = new Set(['phoneNumber', 'password', 'name', 'description']);
     const fields = Object.keys(req.body);
     if (!fields.length || fields.some((field) => !allowedFields.has(field))) {
       return res.status(400).json({ message: 'O‘zgartiriladigan maydonlarni to‘g‘ri kiriting.' });
     }
 
     const changes = {};
-    if ('login' in req.body) {
-      if (typeof req.body.login !== 'string') return res.status(400).json({ message: 'Login noto‘g‘ri.' });
-      changes.login = req.body.login.trim().toLowerCase();
-      if (!changes.login || changes.login.length > 100) return res.status(400).json({ message: 'Login noto‘g‘ri.' });
+    if ('phoneNumber' in req.body) {
+      changes.phoneNumber = normalizePhone(req.body.phoneNumber);
+      if (!changes.phoneNumber) return res.status(400).json({ message: 'Telefon noto‘g‘ri.' });
     }
     if ('name' in req.body) {
       if (typeof req.body.name !== 'string') return res.status(400).json({ message: 'Ism noto‘g‘ri.' });
@@ -126,13 +128,9 @@ function registerUserRoutes(app, { users, customers, authenticate, requireSuperA
       }
       changes.description = req.body.description.trim();
     }
-    if ('role' in req.body) {
-      if (!STAFF_ROLES.has(req.body.role)) return res.status(400).json({ message: 'Rol noto‘g‘ri.' });
-      changes.role = req.body.role;
-    }
     if ('password' in req.body) {
-      if (typeof req.body.password !== 'string' || !/^\d{5}$/.test(req.body.password)) {
-        return res.status(400).json({ message: 'Parol 5 xonali raqam bo‘lishi kerak.' });
+      if (!validPassword(req.body.password)) {
+        return res.status(400).json({ message: 'Parol kamida 5 belgi va ko‘pi bilan 72 bayt bo‘lishi kerak.' });
       }
     }
 
@@ -155,13 +153,13 @@ function registerUserRoutes(app, { users, customers, authenticate, requireSuperA
       if (!updated) return res.status(404).json({ message: 'Foydalanuvchi topilmadi.' });
       return res.json({ user: publicUser(updated) });
     } catch (error) {
-      if (error.code === 11000) return res.status(409).json({ message: 'Bu login allaqachon mavjud.' });
+      if (error.code === 11000) return res.status(409).json({ message: 'Bu telefon allaqachon mavjud.' });
       logger.error('Foydalanuvchini yangilashda xatolik:', error);
       return res.status(500).json({ message: 'Serverda xatolik yuz berdi.' });
     }
   });
 
-  app.delete('/users/:id', authenticate, requireSuperAdmin, async (req, res) => {
+  app.delete('/users/:id', authenticate, requireOrgAdmin, async (req, res) => {
     if (!ObjectId.isValid(req.params.id)) return res.status(400).json({ message: 'Foydalanuvchi ID noto‘g‘ri.' });
     try {
       const id = new ObjectId(req.params.id);
@@ -187,7 +185,7 @@ function registerUserRoutes(app, { users, customers, authenticate, requireSuperA
   });
 
   if (imageStorage) {
-    app.put('/users/:id/avatar', authenticate, requireSuperAdmin, (req, res, next) => {
+    app.put('/users/:id/avatar', authenticate, requireOrgAdmin, (req, res, next) => {
       uploadAvatar.single('avatar')(req, res, (error) => {
         if (error) return res.status(400).json({ message: 'Bitta avatar rasmini yuklang (5 MB gacha).' });
         next();
@@ -231,7 +229,7 @@ function registerUserRoutes(app, { users, customers, authenticate, requireSuperA
       }
     });
 
-    app.delete('/users/:id/avatar', authenticate, requireSuperAdmin, async (req, res) => {
+    app.delete('/users/:id/avatar', authenticate, requireOrgAdmin, async (req, res) => {
       if (!ObjectId.isValid(req.params.id)) return res.status(400).json({ message: 'Foydalanuvchi ID noto‘g‘ri.' });
       try {
         const id = new ObjectId(req.params.id);
@@ -249,7 +247,7 @@ function registerUserRoutes(app, { users, customers, authenticate, requireSuperA
       }
     });
 
-    app.get('/api/public/avatars/:id', async (req, res) => {
+    app.get('/api/public/avatars/:id', authenticate, async (req, res) => {
       if (!ObjectId.isValid(req.params.id)) return res.sendStatus(404);
       try {
         const user = await users.findOne({ _id: new ObjectId(req.params.id), ...activeStaff });

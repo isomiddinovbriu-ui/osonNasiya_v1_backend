@@ -1,3 +1,4 @@
+const { isAdmin, hasAnyRole } = require('../../constants/roles');
 const { ObjectId } = require('mongodb');
 const { nextCustomerId } = require('./customer-id.service');
 const { methodIds, validProviderCode, paymentDetails } = require('../payments/payment-options');
@@ -8,7 +9,7 @@ const { syncPaymentAllocations } = require('../payments/payment-allocations');
 const { localDate } = require('../reports/reports.service');
 const { withRollback } = require('./rollback');
 
-const CREATOR_ROLES = new Set(['super_admin', 'sotuvchi', 'yiguvchi']);
+const CREATOR_ROLES = new Set(['org_admin', 'employee']);
 const ID_FILTERS = ['regionId', 'groupId', 'sectionId', 'productId', 'createdBy', 'assignedTo', 'paymentId', 'receivedBy'];
 const TEXT_FILTERS = ['name', 'productName', 'description'];
 const SEARCH_FIELDS = [...TEXT_FILTERS, 'phoneNumber', 'addPhoneNumber'];
@@ -271,7 +272,7 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
   }
 
   app.get('/customers', authenticate, async (req, res) => {
-    if (!CREATOR_ROLES.has(res.locals.currentUser.role)) return res.status(403).json({ message: 'Bu amal uchun ruxsat yo‘q.' });
+    if (!hasAnyRole(res.locals.currentUser, ['org_admin', 'sotuvchi', 'yiguvchi'])) return res.status(403).json({ message: 'Bu amal uchun ruxsat yo‘q.' });
     let parsed;
     try { parsed = buildCustomerListQuery(req.query); }
     catch (error) { return res.status(400).json({ message: error.message }); }
@@ -294,7 +295,7 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
   });
 
   app.get('/customers/nearby', authenticate, async (req, res) => {
-    if (!CREATOR_ROLES.has(res.locals.currentUser.role)) return res.status(403).json({ message: 'Bu amal uchun ruxsat yo‘q.' });
+    if (!hasAnyRole(res.locals.currentUser, ['org_admin', 'sotuvchi', 'yiguvchi'])) return res.status(403).json({ message: 'Bu amal uchun ruxsat yo‘q.' });
     const location = nearbyQuery(req.query);
     if (!location) return res.status(400).json({ message: 'lat, long va radiusMeters ni to‘g‘ri kiriting.' });
     try {
@@ -323,7 +324,7 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
   });
 
   app.post('/customers', authenticate, async (req, res) => {
-    if (!CREATOR_ROLES.has(res.locals.currentUser.role)) {
+    if (!hasAnyRole(res.locals.currentUser, ['org_admin', 'sotuvchi', 'yiguvchi'])) {
       return res.status(403).json({ message: 'Bu amal uchun ruxsat yo‘q.' });
     }
 
@@ -440,7 +441,7 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
   });
 
   app.get('/customers/:mijoz_id', authenticate, async (req, res) => {
-    if (!CREATOR_ROLES.has(res.locals.currentUser.role)) return res.status(403).json({ message: 'Bu amal uchun ruxsat yo‘q.' });
+    if (!hasAnyRole(res.locals.currentUser, ['org_admin', 'sotuvchi', 'yiguvchi'])) return res.status(403).json({ message: 'Bu amal uchun ruxsat yo‘q.' });
     if (!validCustomerNumber(req.params.mijoz_id)) return res.status(400).json({ message: 'mijoz_id noto‘g‘ri.' });
     try {
       const customer = await customers.findOne({ mijoz_id: Number(req.params.mijoz_id) });
@@ -453,7 +454,7 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
   });
 
   app.patch('/customers/:mijoz_id', authenticate, async (req, res) => {
-    if (!CREATOR_ROLES.has(res.locals.currentUser.role)) return res.status(403).json({ message: 'Bu amal uchun ruxsat yo‘q.' });
+    if (!hasAnyRole(res.locals.currentUser, ['org_admin', 'sotuvchi', 'yiguvchi'])) return res.status(403).json({ message: 'Bu amal uchun ruxsat yo‘q.' });
     if (!validCustomerNumber(req.params.mijoz_id)) return res.status(400).json({ message: 'mijoz_id noto‘g‘ri.' });
     const body = req.body;
     const allowed = new Set(['name', 'phoneNumber', 'addPhoneNumber', 'address', 'lat', 'long', 'assignedTo']);
@@ -461,8 +462,8 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
         Object.keys(body).some((field) => !allowed.has(field))) {
       return res.status(400).json({ message: 'O‘zgartiriladigan mijoz maydonlarini to‘g‘ri kiriting.' });
     }
-    if ('assignedTo' in body && res.locals.currentUser.role !== 'super_admin') {
-      return res.status(403).json({ message: 'Mas’ul xodimni faqat super_admin o‘zgartiradi.' });
+    if ('assignedTo' in body && !isAdmin(res.locals.currentUser)) {
+      return res.status(403).json({ message: 'Mas’ul xodimni faqat org_admin o‘zgartiradi.' });
     }
     const changes = {};
     if ('name' in body) {
@@ -497,7 +498,7 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
     }
     try {
       if (changes.assignedTo) {
-        const staff = await users.findOne({ _id: changes.assignedTo, role: { $in: ['sotuvchi', 'yiguvchi'] }, deletedAt: { $exists: false } });
+        const staff = await users.findOne({ _id: changes.assignedTo, role: 'employee', roles: { $in: ['sotuvchi', 'yiguvchi'] }, deletedAt: { $exists: false } });
         if (!staff) return res.status(404).json({ message: 'Mas’ul xodim topilmadi.' });
       }
       let updated;
@@ -540,7 +541,7 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
   });
 
   app.patch('/customers/:mijoz_id/terms', authenticate, async (req, res) => {
-    if (res.locals.currentUser.role !== 'super_admin') return res.status(403).json({ message: 'Bu amal uchun ruxsat yo‘q.' });
+    if (!isAdmin(res.locals.currentUser)) return res.status(403).json({ message: 'Bu amal uchun ruxsat yo‘q.' });
     if (!validCustomerNumber(req.params.mijoz_id)) return res.status(400).json({ message: 'mijoz_id noto‘g‘ri.' });
     const body = req.body;
     if (!body || typeof body !== 'object' || Array.isArray(body) ||
@@ -596,7 +597,7 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
   });
 
   async function addPaymentHandler(req, res) {
-    if (!CREATOR_ROLES.has(res.locals.currentUser.role)) return res.status(403).json({ message: 'Bu amal uchun ruxsat yo‘q.' });
+    if (!hasAnyRole(res.locals.currentUser, ['org_admin', 'sotuvchi', 'yiguvchi'])) return res.status(403).json({ message: 'Bu amal uchun ruxsat yo‘q.' });
     if (!validCustomerNumber(req.params.mijoz_id)) return res.status(400).json({ message: 'mijoz_id noto‘g‘ri.' });
     const idempotencyKey = req.headers['idempotency-key'];
     if (idempotencyKey !== undefined && !validIdempotencyKey(idempotencyKey)) {
@@ -717,7 +718,7 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
 
   app.patch('/customers/:mijoz_id/payments/:paymentId', authenticate, async (req, res) => {
     const actor = res.locals.currentUser;
-    if (!CREATOR_ROLES.has(actor.role)) return res.status(403).json({ message: 'Bu amal uchun ruxsat yo‘q.' });
+    if (!hasAnyRole(actor, ['org_admin', 'sotuvchi', 'yiguvchi'])) return res.status(403).json({ message: 'Bu amal uchun ruxsat yo‘q.' });
     if (!validCustomerNumber(req.params.mijoz_id) || !ObjectId.isValid(req.params.paymentId)) {
       return res.status(400).json({ message: 'Mijoz yoki to‘lov ID noto‘g‘ri.' });
     }
@@ -729,8 +730,8 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
         ('forMonth' in body && body.forMonth !== null && !validPaymentMonth(body.forMonth))) {
       return res.status(400).json({ message: 'To‘lov summasi, usuli yoki oyi noto‘g‘ri.' });
     }
-    if ('forMonth' in body && actor.role !== 'super_admin') {
-      return res.status(403).json({ message: 'To‘lov oyini faqat super_admin o‘zgartiradi.' });
+    if ('forMonth' in body && !isAdmin(actor)) {
+      return res.status(403).json({ message: 'To‘lov oyini faqat org_admin o‘zgartiradi.' });
     }
     const paymentId = new ObjectId(req.params.paymentId);
     const mijozId = Number(req.params.mijoz_id);
@@ -741,7 +742,7 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
       await withRollback(async (step) => {
         const previous = await payments.findOne({ _id: paymentId, mijoz_id: mijozId });
         if (!previous) { const error = new Error('To‘lov topilmadi.'); error.status = 404; throw error; }
-        if (previous.receivedBy?.toString() !== actor._id.toString() && actor.role !== 'super_admin') {
+        if (previous.receivedBy?.toString() !== actor._id.toString() && !isAdmin(actor)) {
           const error = new Error('Faqat o‘zingiz yozgan to‘lovni tahrirlay olasiz.'); error.status = 403; throw error;
         }
         if (previous.status === 'voided') {
@@ -838,7 +839,7 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
           after: { payment: paymentSnapshot(updatedPayment), balance: balanceSnapshot(updatedCustomer) } });
         audit._id = new ObjectId();
         await step(() => auditLogs.insertOne(audit), () => auditLogs.deleteOne({ _id: audit._id }));
-        if (actor.role !== 'super_admin' && paymentEditNotifications) {
+        if (!isAdmin(actor) && paymentEditNotifications) {
           const notification = {
             _id: new ObjectId(), type: 'payment.updated', paymentId, customerId: updatedCustomer._id,
             mijoz_id: mijozId, customerName: updatedCustomer.name ?? null,
@@ -860,7 +861,7 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
   });
 
   async function voidPaymentHandler(req, res) {
-    if (res.locals.currentUser.role !== 'super_admin') return res.status(403).json({ message: 'Bu amal uchun ruxsat yo‘q.' });
+    if (!isAdmin(res.locals.currentUser)) return res.status(403).json({ message: 'Bu amal uchun ruxsat yo‘q.' });
     if (!validCustomerNumber(req.params.mijoz_id) || !ObjectId.isValid(req.params.paymentId)) {
       return res.status(400).json({ message: 'Mijoz yoki to‘lov ID noto‘g‘ri.' });
     }
@@ -971,7 +972,7 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
   }
   app.post('/customers/:mijoz_id/payments/:paymentId/void', authenticate, voidPaymentHandler);
   app.post('/payment-void-requests/:id/approve', authenticate, async (req, res) => {
-    if (res.locals.currentUser.role !== 'super_admin') return res.status(403).json({ message: 'Ruxsat yo‘q.' });
+    if (!isAdmin(res.locals.currentUser)) return res.status(403).json({ message: 'Ruxsat yo‘q.' });
     if (!ObjectId.isValid(req.params.id) || req.body && Object.keys(req.body).length) {
       return res.status(400).json({ message: 'So‘rov ID noto‘g‘ri.' });
     }
@@ -988,6 +989,7 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
   });
 
   app.get('/customers/:mijoz_id/audit', authenticate, async (req, res) => {
+    if (!isAdmin(res.locals.currentUser)) return res.status(403).json({ message: 'Audit faqat tashkilot boshlig‘i uchun.' });
     if (!validCustomerNumber(req.params.mijoz_id)) return res.status(400).json({ message: 'mijoz_id noto‘g‘ri.' });
     if (Object.keys(req.query).some((key) => !['page', 'limit'].includes(key)) ||
         Object.values(req.query).some((value) => typeof value !== 'string' || !/^[1-9]\d*$/.test(value))) {

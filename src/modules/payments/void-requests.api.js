@@ -1,3 +1,4 @@
+const { isAdmin, hasRole, hasAnyRole } = require('../../constants/roles');
 const { ObjectId } = require('mongodb');
 
 function publicVoidRequest(row) {
@@ -12,7 +13,7 @@ function publicVoidRequest(row) {
 function registerVoidRequestRoutes(app, { authenticate, paymentVoidRequests, payments, dailyPlans, logger, now }) {
   app.post('/payments/:paymentId/void-requests', authenticate, async (req, res) => {
     const actor = res.locals.currentUser;
-    if (actor.role !== 'yiguvchi') return res.status(403).json({ message: 'So‘rovni faqat yig‘uvchi yuboradi.' });
+    if (!hasRole(actor, 'yiguvchi')) return res.status(403).json({ message: 'So‘rovni faqat yig‘uvchi yuboradi.' });
     const body = req.body;
     if (!ObjectId.isValid(req.params.paymentId) || !body || typeof body !== 'object' || Array.isArray(body) ||
         Object.keys(body).length !== 1 || typeof body.reason !== 'string' ||
@@ -46,12 +47,12 @@ function registerVoidRequestRoutes(app, { authenticate, paymentVoidRequests, pay
 
   app.get('/payments/:paymentId/void-requests', authenticate, async (req, res) => {
     const actor = res.locals.currentUser;
-    if (!['yiguvchi', 'super_admin'].includes(actor.role)) return res.status(403).json({ message: 'Ruxsat yo‘q.' });
+    if (!hasAnyRole(actor, ['yiguvchi', 'org_admin'])) return res.status(403).json({ message: 'Ruxsat yo‘q.' });
     if (!ObjectId.isValid(req.params.paymentId)) return res.status(400).json({ message: 'paymentId noto‘g‘ri.' });
     try {
       const payment = await payments.findOne({ _id: new ObjectId(req.params.paymentId) });
       if (!payment) return res.status(404).json({ message: 'To‘lov topilmadi.' });
-      if (actor.role === 'yiguvchi') {
+      if (hasRole(actor, 'yiguvchi')) {
         const plan = payment.dailyPlanId ? await dailyPlans.findOne({ _id: payment.dailyPlanId }) : null;
         if (!plan || !plan.ownerId.equals(actor._id) && !payment.receivedBy.equals(actor._id)) {
           return res.status(403).json({ message: 'Ruxsat yo‘q.' });
@@ -66,7 +67,7 @@ function registerVoidRequestRoutes(app, { authenticate, paymentVoidRequests, pay
   });
 
   app.get('/payment-void-requests', authenticate, async (req, res) => {
-    if (res.locals.currentUser.role !== 'super_admin') return res.status(403).json({ message: 'Ruxsat yo‘q.' });
+    if (!isAdmin(res.locals.currentUser)) return res.status(403).json({ message: 'Ruxsat yo‘q.' });
     const status = req.query.status ?? 'pending';
     if (Object.keys(req.query).some((key) => key !== 'status') ||
         !['pending', 'approved', 'rejected'].includes(status)) return res.status(400).json({ message: 'status noto‘g‘ri.' });
@@ -80,7 +81,7 @@ function registerVoidRequestRoutes(app, { authenticate, paymentVoidRequests, pay
   });
 
   app.post('/payment-void-requests/:id/reject', authenticate, async (req, res) => {
-    if (res.locals.currentUser.role !== 'super_admin') return res.status(403).json({ message: 'Ruxsat yo‘q.' });
+    if (!isAdmin(res.locals.currentUser)) return res.status(403).json({ message: 'Ruxsat yo‘q.' });
     const body = req.body;
     if (!ObjectId.isValid(req.params.id) || !body || typeof body !== 'object' || Array.isArray(body) ||
         Object.keys(body).length !== 1 || typeof body.reason !== 'string' ||

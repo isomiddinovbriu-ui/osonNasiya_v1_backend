@@ -1,3 +1,4 @@
+const { isAdmin, hasAnyRole } = require('../../constants/roles');
 const { ObjectId } = require('mongodb');
 const { localDate, monthlyExpected, installmentDueDate } = require('../reports/reports.service');
 const { allocatePayments } = require('../payments/payment-allocations');
@@ -30,7 +31,7 @@ function monthlyNotification(customer, month, payments) {
 function registerMonthlyPaymentNotificationRoutes(app, { authenticate, customers, payments, logger, now }) {
   async function list(req, res, searchRoute) {
     const actor = res.locals.currentUser;
-    if (!['super_admin', 'yiguvchi', 'sotuvchi'].includes(actor.role)) {
+    if (!hasAnyRole(actor, ['org_admin', 'yiguvchi', 'sotuvchi'])) {
       return res.status(403).json({ message: 'Bu bildirishnomalar uchun ruxsat yo‘q.' });
     }
     const allowed = searchRoute ? ['q', 'month', 'status', 'page', 'limit', 'assignedTo'] :
@@ -52,11 +53,11 @@ function registerMonthlyPaymentNotificationRoutes(app, { authenticate, customers
         (query.assignedTo !== undefined && !/^[0-9a-fA-F]{24}$/.test(query.assignedTo))) {
       return res.status(400).json({ message: 'Qidiruv yoki sahifalash parametrlari noto‘g‘ri.' });
     }
-    if (actor.role !== 'super_admin' && query.assignedTo &&
+    if (!isAdmin(actor) && query.assignedTo &&
         query.assignedTo.toLowerCase() !== actor._id.toString()) {
       return res.status(403).json({ message: 'Faqat o‘zingizga biriktirilgan mijozlarni ko‘ra olasiz.' });
     }
-    const assignedTo = actor.role === 'super_admin' ?
+    const assignedTo = isAdmin(actor) ?
       (query.assignedTo ? new ObjectId(query.assignedTo) : null) : actor._id;
     const [year, monthNumber] = month.split('-').map(Number);
     const toExclusive = new Date(Date.UTC(year, monthNumber, 1, -5));

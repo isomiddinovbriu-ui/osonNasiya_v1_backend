@@ -16,21 +16,348 @@
     { "name": "Collections", "description": "Yig'uvchilarning kunlik hudud rejalari va ish ro'yxati" },
     { "name": "Payments", "description": "Mijoz to'lovlari" },
     { "name": "Notifications", "description": "To'lov tahriri va oylik to'lov bildirishnomalari" },
-    { "name": "Reports", "description": "Tushum, savdo, qarz va CSV eksport; oylik qarz hisobotlari barcha tizim xodimlariga, qolganlari faqat super_admin ga" },
+    { "name": "Reports", "description": "Tushum, savdo, qarz va CSV eksport; oylik qarz hisobotlari barcha tizim xodimlariga, qolganlari faqat org_admin ga" },
     { "name": "Dashboard", "description": "Xodim savdosi va shaxsan qabul qilgan to'lovlar statistikasi" },
     { "name": "Catalog", "description": "Mahsulot guruhlari, bo'limlari va mahsulotlar" }
   ],
   "paths": {
+      "/organizations": {
+        "post": {
+          "tags": [
+            "Organizations"
+          ],
+          "summary": "Tashkilot va yagona boshliqni yaratish (super_admin)",
+          "security": [
+            {
+              "bearerAuth": []
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateOrganizationRequest"
+                }
+              }
+            }
+          },
+          "responses": {
+            "201": {
+              "description": "Muvaffaqiyatli",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/OrganizationResponse"
+                  }
+                }
+              }
+            },
+            "400": {
+              "$ref": "#/components/responses/BadRequest"
+            },
+            "401": {
+              "$ref": "#/components/responses/Unauthorized"
+            },
+            "403": {
+              "$ref": "#/components/responses/Forbidden"
+            },
+            "409": {
+              "$ref": "#/components/responses/Conflict"
+            }
+          }
+        },
+        "get": {
+          "tags": [
+            "Organizations"
+          ],
+          "summary": "Tashkilotlar ro'yxati (super_admin)",
+          "security": [
+            {
+              "bearerAuth": []
+            }
+          ],
+          "parameters": [
+            {
+              "name": "page",
+              "in": "query",
+              "schema": {
+                "type": "integer",
+                "minimum": 1,
+                "default": 1
+              }
+            },
+            {
+              "name": "limit",
+              "in": "query",
+              "schema": {
+                "type": "integer",
+                "minimum": 1,
+                "default": 20
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Muvaffaqiyatli",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "properties": {
+                      "organizations": {
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/components/schemas/Organization"
+                        }
+                      },
+                      "total": {
+                        "type": "integer"
+                      },
+                      "page": {
+                        "type": "integer"
+                      },
+                      "limit": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "400": {
+              "$ref": "#/components/responses/BadRequest"
+            },
+            "401": {
+              "$ref": "#/components/responses/Unauthorized"
+            },
+            "403": {
+              "$ref": "#/components/responses/Forbidden"
+            },
+            "409": {
+              "$ref": "#/components/responses/Conflict"
+            }
+          }
+        }
+      },
+      "/organizations/{id}": {
+        "get": {
+          "tags": [
+            "Organizations"
+          ],
+          "summary": "Tashkilot va boshliq (super_admin)",
+          "security": [
+            {
+              "bearerAuth": []
+            }
+          ],
+          "parameters": [
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Muvaffaqiyatli",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/OrganizationResponse"
+                  }
+                }
+              }
+            },
+            "400": {
+              "$ref": "#/components/responses/BadRequest"
+            },
+            "401": {
+              "$ref": "#/components/responses/Unauthorized"
+            },
+            "403": {
+              "$ref": "#/components/responses/Forbidden"
+            },
+            "409": {
+              "$ref": "#/components/responses/Conflict"
+            },
+            "404": {
+              "description": "Topilmadi"
+            }
+          }
+        }
+      },
+      "/organizations/{id}/status": {
+        "patch": {
+          "tags": [
+            "Organizations"
+          ],
+          "summary": "Tashkilotni bloklash yoki faollashtirish (super_admin)",
+          "description": "Bloklashda reason majburiy. Barcha sessiyalar bekor qilinadi; faollashtirilgandan keyin qayta login kerak.",
+          "security": [
+            {
+              "bearerAuth": []
+            }
+          ],
+          "parameters": [
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "active",
+                        "blocked"
+                      ]
+                    },
+                    "reason": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Muvaffaqiyatli",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "properties": {
+                      "organization": {
+                        "$ref": "#/components/schemas/Organization"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "400": {
+              "$ref": "#/components/responses/BadRequest"
+            },
+            "401": {
+              "$ref": "#/components/responses/Unauthorized"
+            },
+            "403": {
+              "$ref": "#/components/responses/Forbidden"
+            },
+            "409": {
+              "$ref": "#/components/responses/Conflict"
+            }
+          }
+        }
+      },
+      "/auth/mode": {
+        "patch": {
+          "tags": [
+            "Auth"
+          ],
+          "summary": "Xodimning UI ish rejimini almashtirish",
+          "description": "Vakolatlar o'zgarmaydi. Login qayta talab qilinmaydi.",
+          "security": [
+            {
+              "bearerAuth": []
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "activeMode"
+                  ],
+                  "additionalProperties": false,
+                  "properties": {
+                    "activeMode": {
+                      "type": "string",
+                      "enum": [
+                        "sotuvchi",
+                        "yiguvchi",
+                        "product_creator"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "Muvaffaqiyatli",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "properties": {
+                      "activeMode": {
+                        "type": "string",
+                        "nullable": true,
+                        "enum": [
+                          "product_creator",
+                          "sotuvchi",
+                          "yiguvchi",
+                          null
+                        ]
+                      },
+                      "user": {
+                        "$ref": "#/components/schemas/User"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "400": {
+              "$ref": "#/components/responses/BadRequest"
+            },
+            "401": {
+              "$ref": "#/components/responses/Unauthorized"
+            },
+            "403": {
+              "$ref": "#/components/responses/Forbidden"
+            },
+            "409": {
+              "$ref": "#/components/responses/Conflict"
+            }
+          }
+        }
+      },
     "/notifications/monthly-payments": {
       "get": {
         "tags": ["Notifications"],
         "summary": "Oylik to'lov bildirishnomalari",
-        "description": "Toshkent vaqti bilan oy boshlangach shu oy ulushi bor mijozlar ko'rinadi. Holat amaldagi to'lovlardan har so'rovda qayta hisoblanadi: due (to'lanmagan), partial (qisman), paid (to'liq). Bekor qilingan to'lovlar hisobga olinmaydi. super_admin barcha mijozlarni, yiguvchi va sotuvchi faqat o'ziga biriktirilganlarni ko'radi. Bu in-app API; push xabari yubormaydi.",
+        "description": "Toshkent vaqti bilan oy boshlangach shu oy ulushi bor mijozlar ko'rinadi. Holat amaldagi to'lovlardan har so'rovda qayta hisoblanadi: due (to'lanmagan), partial (qisman), paid (to'liq). Bekor qilingan to'lovlar hisobga olinmaydi. org_admin barcha mijozlarni, yiguvchi va sotuvchi faqat o'ziga biriktirilganlarni ko'radi. Bu in-app API; push xabari yubormaydi.",
         "security": [{ "bearerAuth": [] }],
         "parameters": [
           { "name": "month", "in": "query", "description": "YYYY-MM; berilmasa joriy Toshkent oyi. Kelajakdagi oy qabul qilinmaydi.", "schema": { "type": "string" } },
           { "name": "status", "in": "query", "schema": { "type": "string", "enum": ["due", "partial", "paid", "all"], "default": "all" } },
-          { "name": "assignedTo", "in": "query", "description": "super_admin uchun mas'ul xodim IDsi", "schema": { "type": "string" } },
+          { "name": "assignedTo", "in": "query", "description": "org_admin uchun mas'ul xodim IDsi", "schema": { "type": "string" } },
           { "name": "page", "in": "query", "schema": { "type": "integer", "minimum": 1, "default": 1 } },
           { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 } }
         ],
@@ -55,17 +382,17 @@
       }
     },
     "/product-categories": {
-      "post": { "tags": ["Catalog"], "summary": "Guruh yoki bo'lim yaratish (product_creator yoki super_admin)", "security": [{ "bearerAuth": [] }], "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateCategoryRequest" } } } }, "responses": { "201": { "description": "Yaratildi", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CategoryResponse" } } } }, "400": { "$ref": "#/components/responses/BadRequest" }, "403": { "$ref": "#/components/responses/Forbidden" }, "409": { "$ref": "#/components/responses/Conflict" } } },
+      "post": { "tags": ["Catalog"], "summary": "Guruh yoki bo'lim yaratish (product_creator yoki org_admin)", "security": [{ "bearerAuth": [] }], "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateCategoryRequest" } } } }, "responses": { "201": { "description": "Yaratildi", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CategoryResponse" } } } }, "400": { "$ref": "#/components/responses/BadRequest" }, "403": { "$ref": "#/components/responses/Forbidden" }, "409": { "$ref": "#/components/responses/Conflict" } } },
       "get": { "tags": ["Catalog"], "summary": "Guruh va bo'limlar ro'yxati", "description": "parentId=null asosiy guruhlarni, parentId=<id> uning bo'limlarini beradi. search nom bo'yicha qidiradi (harf katta-kichikligiga sezgir emas) va parentId bilan birga ishlaydi. Natijalar createdAt bo'yicha eng yangisidan boshlab tartiblanadi.", "security": [{ "bearerAuth": [] }], "parameters": [{ "name": "parentId", "in": "query", "schema": { "type": "string" } }, { "name": "search", "in": "query", "schema": { "type": "string", "minLength": 1, "maxLength": 100 } }], "responses": { "200": { "description": "Ro'yxat", "content": { "application/json": { "schema": { "type": "object", "properties": { "categories": { "type": "array", "items": { "$ref": "#/components/schemas/Category" } } } } } } }, "400": { "$ref": "#/components/responses/BadRequest" } } }
     },
     "/product-categories/{id}": {
       "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
       "get": { "tags": ["Catalog"], "summary": "Guruh yoki bo'limni olish", "security": [{ "bearerAuth": [] }], "responses": { "200": { "description": "Kategoriya", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CategoryResponse" } } } } } },
-      "patch": { "tags": ["Catalog"], "summary": "Guruh yoki bo'lim nomini yangilash (product_creator yoki super_admin)", "security": [{ "bearerAuth": [] }], "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["name"], "properties": { "name": { "type": "string", "maxLength": 100 } } } } } }, "responses": { "200": { "description": "Yangilandi", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CategoryResponse" } } } } } },
-      "delete": { "tags": ["Catalog"], "summary": "Bo'sh guruh yoki bo'limni o'chirish (product_creator yoki super_admin)", "security": [{ "bearerAuth": [] }], "responses": { "204": { "description": "O'chirildi" }, "409": { "$ref": "#/components/responses/Conflict" } } }
+      "patch": { "tags": ["Catalog"], "summary": "Guruh yoki bo'lim nomini yangilash (product_creator yoki org_admin)", "security": [{ "bearerAuth": [] }], "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["name"], "properties": { "name": { "type": "string", "maxLength": 100 } } } } } }, "responses": { "200": { "description": "Yangilandi", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CategoryResponse" } } } } } },
+      "delete": { "tags": ["Catalog"], "summary": "Bo'sh guruh yoki bo'limni o'chirish (product_creator yoki org_admin)", "security": [{ "bearerAuth": [] }], "responses": { "204": { "description": "O'chirildi" }, "409": { "$ref": "#/components/responses/Conflict" } } }
     },
     "/products": {
-      "post": { "tags": ["Catalog"], "summary": "Bo'limga mahsulot yaratish (product_creator yoki super_admin)", "security": [{ "bearerAuth": [] }], "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateProductRequest" } } } }, "responses": { "201": { "description": "Yaratildi", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProductResponse" } } } } } },
+      "post": { "tags": ["Catalog"], "summary": "Bo'limga mahsulot yaratish (product_creator yoki org_admin)", "security": [{ "bearerAuth": [] }], "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateProductRequest" } } } }, "responses": { "201": { "description": "Yaratildi", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProductResponse" } } } } } },
       "get": { "tags": ["Catalog"], "summary": "Mahsulotlar ro'yxati", "security": [{ "bearerAuth": [] }], "parameters": [{ "name": "categoryId", "in": "query", "schema": { "type": "string" } }], "responses": { "200": { "description": "Ro'yxat", "content": { "application/json": { "schema": { "type": "object", "properties": { "products": { "type": "array", "items": { "$ref": "#/components/schemas/Product" } } } } } } } } }
     },
     "/products/search": {
@@ -74,15 +401,64 @@
     "/products/{id}": {
       "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
       "get": { "tags": ["Catalog"], "summary": "Mahsulotni olish", "security": [{ "bearerAuth": [] }], "responses": { "200": { "description": "Mahsulot", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProductResponse" } } } } } },
-      "patch": { "tags": ["Catalog"], "summary": "Mahsulotni yangilash (product_creator yoki super_admin)", "security": [{ "bearerAuth": [] }], "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateProductRequest" } } } }, "responses": { "200": { "description": "Yangilandi", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProductResponse" } } } } } },
-      "delete": { "tags": ["Catalog"], "summary": "Savdoga biriktirilmagan mahsulot va rasmlarini o'chirish (product_creator yoki super_admin)", "security": [{ "bearerAuth": [] }], "responses": { "204": { "description": "O'chirildi" }, "409": { "description": "Mahsulot mijoz savdosiga biriktirilgan" } } }
+      "patch": { "tags": ["Catalog"], "summary": "Mahsulotni yangilash (product_creator yoki org_admin)", "security": [{ "bearerAuth": [] }], "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateProductRequest" } } } }, "responses": { "200": { "description": "Yangilandi", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProductResponse" } } } } } },
+      "delete": { "tags": ["Catalog"], "summary": "Savdoga biriktirilmagan mahsulot va rasmlarini o'chirish (product_creator yoki org_admin)", "security": [{ "bearerAuth": [] }], "responses": { "204": { "description": "O'chirildi" }, "409": { "description": "Mahsulot mijoz savdosiga biriktirilgan" } } }
     },
     "/products/{id}/images": {
       "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
-      "post": { "tags": ["Catalog"], "summary": "Mahsulotga rasm yuklash (product_creator yoki super_admin)", "description": "Jami 10 ta; JPEG, PNG yoki WebP; har biri 5 MB gacha.", "security": [{ "bearerAuth": [] }], "requestBody": { "required": true, "content": { "multipart/form-data": { "schema": { "type": "object", "required": ["images"], "properties": { "images": { "type": "array", "maxItems": 10, "items": { "type": "string", "format": "binary" } } } } } } }, "responses": { "201": { "description": "Yuklandi", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProductResponse" } } } }, "409": { "$ref": "#/components/responses/Conflict" } } }
+      "post": { "tags": ["Catalog"], "summary": "Mahsulotga rasm yuklash (product_creator yoki org_admin)", "description": "Jami 10 ta; JPEG, PNG yoki WebP; har biri 5 MB gacha.", "security": [{ "bearerAuth": [] }], "requestBody": { "required": true, "content": { "multipart/form-data": { "schema": { "type": "object", "required": ["images"], "properties": { "images": { "type": "array", "maxItems": 10, "items": { "type": "string", "format": "binary" } } } } } } }, "responses": { "201": { "description": "Yuklandi", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProductResponse" } } } }, "409": { "$ref": "#/components/responses/Conflict" } } }
     },
-    "/products/{id}/images/{imageId}": { "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }, { "name": "imageId", "in": "path", "required": true, "schema": { "type": "string" } }], "delete": { "tags": ["Catalog"], "summary": "Rasmni o'chirish (product_creator yoki super_admin)", "security": [{ "bearerAuth": [] }], "responses": { "200": { "description": "O'chirildi", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProductResponse" } } } } } } },
-    "/api/public/files/{publicId}": { "parameters": [{ "name": "publicId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }], "get": { "tags": ["Catalog"], "summary": "publicId orqali MinIO rasmini olish", "description": "Certification loyihasidagi kabi publicId doimiy, MinIO obyekt nomi ichki ma'lumot.", "responses": { "200": { "description": "Rasm", "content": { "image/jpeg": { "schema": { "type": "string", "format": "binary" } }, "image/png": { "schema": { "type": "string", "format": "binary" } }, "image/webp": { "schema": { "type": "string", "format": "binary" } } } } } } },
+    "/products/{id}/images/{imageId}": { "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }, { "name": "imageId", "in": "path", "required": true, "schema": { "type": "string" } }], "delete": { "tags": ["Catalog"], "summary": "Rasmni o'chirish (product_creator yoki org_admin)", "security": [{ "bearerAuth": [] }], "responses": { "200": { "description": "O'chirildi", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProductResponse" } } } } } } },
+    "/api/public/files/{publicId}": {
+      "parameters": [
+        {
+          "name": "publicId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "publicId orqali MinIO rasmini olish",
+        "description": "Certification loyihasidagi kabi publicId doimiy, MinIO obyekt nomi ichki ma'lumot.",
+        "responses": {
+          "200": {
+            "description": "Rasm",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
     "/health": {
       "get": {
         "tags": ["Health"],
@@ -151,23 +527,50 @@
     },
     "/auth/login": {
       "post": {
-        "tags": ["Auth"],
+        "tags": [
+          "Auth"
+        ],
         "summary": "Foydalanuvchi login",
-        "description": "Login kichik harfga o'tkaziladi. Access token 15 daqiqa amal qiladi. Refresh sessiyasi oxirgi yangilanishdan keyin 30 kun amal qiladi. Mobil ilova refreshToken ni javobdan oladi; web clientType bilan kirganda u HttpOnly cookie orqali beriladi.",
+        "description": "Super admin login va parol bilan; boshliq va xodimlar telefon va parol bilan kiradi. Access token 15 daqiqa, aylanadigan refresh sessiyasi 30 kun. activeMode faqat UI rejimi; vakolatlarni o'zgartirmaydi. Bloklangan tashkilot uchun 403 va reason qaytadi.",
         "requestBody": {
           "required": true,
-          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LoginRequest" } } }
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          }
         },
         "responses": {
           "200": {
             "description": "Kirish muvaffaqiyatli",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LoginResponse" } } }
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            }
           },
-          "400": { "$ref": "#/components/responses/BadRequest" },
-          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
           "429": {
             "description": "Urinishlar soni oshdi; 15 daqiqadan keyin qayta urinib ko'ring",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           }
         }
       }
@@ -232,7 +635,7 @@
       "get": {
         "tags": ["Users"],
         "summary": "Xodimlar ro'yxati",
-        "description": "search berilsa xodim ismi yoki logini bo'yicha qisman qidiradi (harf katta-kichikligiga sezgir emas).",
+        "description": "search berilsa xodim ismi yoki telefon raqami bo'yicha qisman qidiradi (harf katta-kichikligiga sezgir emas).",
         "security": [{ "bearerAuth": [] }],
         "parameters": [{ "name": "search", "in": "query", "schema": { "type": "string", "minLength": 1, "maxLength": 100 } }],
         "responses": {
@@ -291,7 +694,7 @@
       "delete": {
         "tags": ["Users"],
         "summary": "Xodimni o'chirish",
-        "description": "Faqat super_admin. Xodimga mijoz biriktirilgan bo'lsa, avval ularni boshqa xodimga o'tkazish kerak. Xodim faol ro'yxatdan chiqariladi, uning tokenlari yaroqsiz bo'ladi va avatari o'chiriladi. Tarixiy savdo va audit yozuvlari uchun xodim ma'lumoti saqlanadi.",
+        "description": "Faqat org_admin. Xodimga mijoz biriktirilgan bo'lsa, avval ularni boshqa xodimga o'tkazish kerak. Xodim faol ro'yxatdan chiqariladi, uning tokenlari yaroqsiz bo'ladi va avatari o'chiriladi. Tarixiy savdo va audit yozuvlari uchun xodim ma'lumoti saqlanadi.",
         "security": [{ "bearerAuth": [] }],
         "parameters": [
           { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
@@ -311,7 +714,7 @@
       "put": {
         "tags": ["Users"],
         "summary": "Xodim avatarini yuklash yoki almashtirish",
-        "description": "Faqat super_admin. Bitta JPEG, PNG yoki WebP rasm, 5 MB gacha. Avvalgi avatar almashtiriladi.",
+        "description": "Faqat org_admin. Bitta JPEG, PNG yoki WebP rasm, 5 MB gacha. Avvalgi avatar almashtiriladi.",
         "security": [{ "bearerAuth": [] }],
         "requestBody": { "required": true, "content": { "multipart/form-data": { "schema": { "type": "object", "required": ["avatar"], "properties": { "avatar": { "type": "string", "format": "binary" } } } } } },
         "responses": {
@@ -337,19 +740,61 @@
     },
     "/api/public/avatars/{id}": {
       "get": {
-        "tags": ["Users"], "summary": "Xodim avatar rasmini olish", "description": "avatarUrl orqali autentifikatsiyasiz olinadi.",
-        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "tags": [
+          "Users"
+        ],
+        "summary": "Xodim avatar rasmini olish",
+        "description": "avatarUrl orqali autentifikatsiyasiz olinadi.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
-          "200": { "description": "Rasm", "content": { "image/jpeg": { "schema": { "type": "string", "format": "binary" } }, "image/png": { "schema": { "type": "string", "format": "binary" } }, "image/webp": { "schema": { "type": "string", "format": "binary" } } } },
-          "404": { "$ref": "#/components/responses/NotFound" }
-        }
+          "200": {
+            "description": "Rasm",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
       }
     },
     "/regions": {
       "post": {
         "tags": ["Regions"],
         "summary": "Hudud yaratish",
-        "description": "Faqat super_admin va sotuvchi yaratishi mumkin.",
+        "description": "Faqat org_admin va sotuvchi yaratishi mumkin.",
         "security": [{ "bearerAuth": [] }],
         "requestBody": {
           "required": true,
@@ -405,7 +850,7 @@
           { "name": "productName", "in": "query", "schema": { "type": "string", "maxLength": 100 } },
           { "name": "description", "in": "query", "schema": { "type": "string", "maxLength": 100 } },
           { "name": "search", "in": "query", "description": "Ism, telefonlar, mahsulot nomi va izoh bo‘yicha qidiradi", "schema": { "type": "string", "maxLength": 100 } },
-          { "name": "createdByRole", "in": "query", "schema": { "type": "string", "enum": ["super_admin", "sotuvchi", "yiguvchi"] } },
+          { "name": "createdByRole", "in": "query", "schema": { "type": "string", "enum": ["org_admin", "employee"] } },
           { "name": "hasDebt", "in": "query", "schema": { "type": "boolean" } },
           { "name": "paymentMethod", "in": "query", "schema": { "$ref": "#/components/schemas/PaymentMethod" } },
           { "name": "paymentProvider", "in": "query", "description": "payment_app ilovasi kodi", "schema": { "$ref": "#/components/schemas/PaymentProvider" } },
@@ -508,7 +953,7 @@
       "patch": {
         "tags": ["Customers"],
         "summary": "Mijozning aloqa va joylashuv ma'lumotlarini tuzatish",
-        "description": "name, phoneNumber, addPhoneNumber, address, lat va long ni sotuvchi, yig'uvchi yoki super_admin yangilaydi. lat va long birga yuboriladi. assignedTo ni faqat super_admin mavjud sotuvchi yoki yig'uvchiga o'rnatadi (null bilan olib tashlaydi). Haqiqiy o'zgarishlar auditda oldingi va yangi qiymatlar bilan saqlanadi; o'zgarish bo'lmasa audit=null.",
+        "description": "name, phoneNumber, addPhoneNumber, address, lat va long ni sotuvchi, yig'uvchi yoki org_admin yangilaydi. lat va long birga yuboriladi. assignedTo ni faqat org_admin mavjud sotuvchi yoki yig'uvchiga o'rnatadi (null bilan olib tashlaydi). Haqiqiy o'zgarishlar auditda oldingi va yangi qiymatlar bilan saqlanadi; o'zgarish bo'lmasa audit=null.",
         "security": [{ "bearerAuth": [] }],
         "parameters": [{ "name": "mijoz_id", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } }],
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateCustomerRequest" } } } },
@@ -524,7 +969,7 @@
     "/customers/{mijoz_id}/terms": {
       "patch": {
         "tags": ["Customers"],
-        "summary": "Savdo narxi yoki muddatini sabab bilan tuzatish (faqat super_admin)",
+        "summary": "Savdo narxi yoki muddatini sabab bilan tuzatish (faqat org_admin)",
         "description": "Narx to'langan jami summadan va mahsulotning minSellingPrice qiymatidan kam bo'lmasligi kerak. Narx o'zgarsa remainingBalance yangi narx minus totalPaid bo'ladi. Narx va muddatning oldingi va yangi qiymatlari auditga yoziladi; o'zgarish bo'lmasa audit=null.",
         "security": [{ "bearerAuth": [] }],
         "parameters": [{ "name": "mijoz_id", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } }],
@@ -662,8 +1107,8 @@
     },
     "/notifications/payment-edits": {
       "get": {
-        "tags": ["Notifications"], "summary": "To'lov tahriri bildirishnomalari (faqat super_admin)",
-        "description": "Faqat super_admin bo'lmagan xodimlar qilgan haqiqiy to'lov tahrirlari. Eng yangisi birinchi. unreadCount filtrdan qat'i nazar barcha o'qilmagan bildirishnomalar soni.",
+        "tags": ["Notifications"], "summary": "To'lov tahriri bildirishnomalari (faqat org_admin)",
+        "description": "Faqat org_admin bo'lmagan xodimlar qilgan haqiqiy to'lov tahrirlari. Eng yangisi birinchi. unreadCount filtrdan qat'i nazar barcha o'qilmagan bildirishnomalar soni.",
         "security": [{ "bearerAuth": [] }],
         "parameters": [
           { "name": "page", "in": "query", "schema": { "type": "integer", "minimum": 1, "default": 1 } },
@@ -674,16 +1119,16 @@
       }
     },
     "/notifications/payment-edits/read-all": {
-      "patch": { "tags": ["Notifications"], "summary": "Barcha to'lov tahriri bildirishnomalarini o'qilgan qilish (faqat super_admin)", "security": [{ "bearerAuth": [] }], "responses": { "200": { "description": "O'qilgan qilindi", "content": { "application/json": { "schema": { "type": "object", "properties": { "markedCount": { "type": "integer" } } } } } }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" } } }
+      "patch": { "tags": ["Notifications"], "summary": "Barcha to'lov tahriri bildirishnomalarini o'qilgan qilish (faqat org_admin)", "security": [{ "bearerAuth": [] }], "responses": { "200": { "description": "O'qilgan qilindi", "content": { "application/json": { "schema": { "type": "object", "properties": { "markedCount": { "type": "integer" } } } } } }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" } } }
     },
     "/notifications/payment-edits/{id}/read": {
-      "patch": { "tags": ["Notifications"], "summary": "Bitta to'lov tahriri bildirishnomasini o'qilgan qilish (faqat super_admin)", "description": "Takroriy so'rovda avvalgi readAt saqlanadi.", "security": [{ "bearerAuth": [] }], "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "pattern": "^[a-fA-F0-9]{24}$" } }], "responses": { "200": { "description": "O'qilgan bildirishnoma", "content": { "application/json": { "schema": { "type": "object", "properties": { "notification": { "$ref": "#/components/schemas/PaymentEditNotification" } } } } } }, "400": { "$ref": "#/components/responses/BadRequest" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "description": "Bildirishnoma topilmadi" } } }
+      "patch": { "tags": ["Notifications"], "summary": "Bitta to'lov tahriri bildirishnomasini o'qilgan qilish (faqat org_admin)", "description": "Takroriy so'rovda avvalgi readAt saqlanadi.", "security": [{ "bearerAuth": [] }], "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "pattern": "^[a-fA-F0-9]{24}$" } }], "responses": { "200": { "description": "O'qilgan bildirishnoma", "content": { "application/json": { "schema": { "type": "object", "properties": { "notification": { "$ref": "#/components/schemas/PaymentEditNotification" } } } } } }, "400": { "$ref": "#/components/responses/BadRequest" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "description": "Bildirishnoma topilmadi" } } }
     },
     "/customers/{mijoz_id}/payments/{paymentId}": {
       "patch": {
         "tags": ["Payments"],
         "summary": "To'lovni tahrirlash",
-        "description": "Superadmin istalgan faol to'lovni, boshqa xodim faqat o'zi yozgan faol to'lovni tahrirlaydi. Xodim amount va method (shu jumladan karta/ilova tafsilotlari) ni, faqat superadmin esa qo'shimcha ravishda forMonth ni o'zgartiradi. Boshlang'ich to'lov summasi o'zgarsa downPayment ham yangilanadi. Rejaga bog'langan to'lov summasi o'zgarsa reja jami ham yangilanadi. card yoki payment_app usuli yuborilganda cardNumber qayta yuborilishi kerak. Bekor qilingan to'lov tahrirlanmaydi. Super_admin bo'lmagan xodim haqiqiy o'zgarish qilsa, super_admin uchun bildirishnoma yaratiladi.",
+        "description": "Superadmin istalgan faol to'lovni, boshqa xodim faqat o'zi yozgan faol to'lovni tahrirlaydi. Xodim amount va method (shu jumladan karta/ilova tafsilotlari) ni, faqat superadmin esa qo'shimcha ravishda forMonth ni o'zgartiradi. Boshlang'ich to'lov summasi o'zgarsa downPayment ham yangilanadi. Rejaga bog'langan to'lov summasi o'zgarsa reja jami ham yangilanadi. card yoki payment_app usuli yuborilganda cardNumber qayta yuborilishi kerak. Bekor qilingan to'lov tahrirlanmaydi. Super_admin bo'lmagan xodim haqiqiy o'zgarish qilsa, org_admin uchun bildirishnoma yaratiladi.",
         "security": [{ "bearerAuth": [] }],
         "parameters": [
           { "name": "mijoz_id", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } },
@@ -703,7 +1148,7 @@
     "/customers/{mijoz_id}/payments/{paymentId}/void": {
       "post": {
         "tags": ["Payments"],
-        "summary": "To'lovni sabab bilan bekor qilish (faqat super_admin)",
+        "summary": "To'lovni sabab bilan bekor qilish (faqat org_admin)",
         "description": "Superadmin har qanday to'lovni sabab bilan bevosita bekor qilish uchun reason yuboradi. Pending bekor qilish so'rovini tasdiqlash uchun requestId yuboriladi. Tasdiqda to'lov status=voided bo'ladi, mijoz balansi va rejaning faol jami summasi tranzaksiyada yangilanadi.",
         "security": [{ "bearerAuth": [] }],
         "parameters": [
@@ -774,7 +1219,7 @@
     "/collections/worklist": {
       "get": {
         "tags": ["Collections"], "summary": "Muddati kelgan va kechikkan mijozlar ish ro'yxati",
-        "description": "Yig'uvchi faqat o'ziga assignedTo orqali biriktirilgan mijozlarni ko'radi; super_admin barchasini ko'radi yoki assignedTo bilan filtrlaydi. Eng eski yopilmagan oylik ulush sanasi bo'yicha today_due, overdue_1_7, overdue_8_30 va overdue_31_plus aniqlanadi. never_paid — muddati kelgan, lekin boshlang'ich to'lovdan tashqari hech narsa to'lamagan mijozlar; bu ro'yxat boshqa bucketlar bilan kesishishi mumkin. Shartnoma grafigi saqlanmagani uchun muddat totalPrice, downPayment, termMonths va createdAt dan hisoblanadi; penya yo'q.",
+        "description": "Yig'uvchi faqat o'ziga assignedTo orqali biriktirilgan mijozlarni ko'radi; org_admin barchasini ko'radi yoki assignedTo bilan filtrlaydi. Eng eski yopilmagan oylik ulush sanasi bo'yicha today_due, overdue_1_7, overdue_8_30 va overdue_31_plus aniqlanadi. never_paid — muddati kelgan, lekin boshlang'ich to'lovdan tashqari hech narsa to'lamagan mijozlar; bu ro'yxat boshqa bucketlar bilan kesishishi mumkin. Shartnoma grafigi saqlanmagani uchun muddat totalPrice, downPayment, termMonths va createdAt dan hisoblanadi; penya yo'q.",
         "security": [{ "bearerAuth": [] }],
         "parameters": [
           { "name": "bucket", "in": "query", "required": true, "schema": { "type": "string", "enum": ["today_due", "overdue_1_7", "overdue_8_30", "overdue_31_plus", "never_paid"] } },
@@ -797,8 +1242,8 @@
         "parameters": [
           { "name": "month", "in": "query", "schema": { "type": "string", "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$" } },
           { "name": "date", "in": "query", "schema": { "type": "string", "format": "date" } },
-          { "name": "createdBy", "in": "query", "description": "Faqat super_admin", "schema": { "type": "string" } },
-          { "name": "regionId", "in": "query", "description": "Faqat super_admin", "schema": { "type": "string" } }
+          { "name": "createdBy", "in": "query", "description": "Faqat org_admin", "schema": { "type": "string" } },
+          { "name": "regionId", "in": "query", "description": "Faqat org_admin", "schema": { "type": "string" } }
         ],
         "responses": { "200": { "description": "Savdo statistikasi", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/DashboardSales" } } } }, "400": { "$ref": "#/components/responses/BadRequest" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" } }
       }
@@ -806,14 +1251,14 @@
     "/dashboard/sales/payments": {
       "get": {
         "tags": ["Dashboard"], "summary": "Savdo dashboardidagi oy davomida qabul qilingan to'lovlar ro'yxati",
-        "description": "paidAt Toshkent vaqti bo'yicha month ichida bo'lgan faol to'lovlar qaytadi. Odatiy category=installment shu oy uchun (current_month) va boshqa oy uchun (other_month) belgilangan bo'lib to'lovlarni birlashtiradi; har bir yozuv category bilan ajratiladi. initial va unassigned alohida olinadi. search mijoz ismi, telefonlari, manzili, mahsulot nomi, izohi va aniq mijoz ID bo'yicha qidiradi; qidiruv jami total va sahifalashdan oldin qo'llanadi. Xodim faqat o'zi yaratgan savdo mijozlarini ko'radi; super_admin createdBy va regionId bilan filtrlay oladi. total to'lov yozuvlari soni, noyob mijozlar soni emas.",
+        "description": "paidAt Toshkent vaqti bo'yicha month ichida bo'lgan faol to'lovlar qaytadi. Odatiy category=installment shu oy uchun (current_month) va boshqa oy uchun (other_month) belgilangan bo'lib to'lovlarni birlashtiradi; har bir yozuv category bilan ajratiladi. initial va unassigned alohida olinadi. search mijoz ismi, telefonlari, manzili, mahsulot nomi, izohi va aniq mijoz ID bo'yicha qidiradi; qidiruv jami total va sahifalashdan oldin qo'llanadi. Xodim faqat o'zi yaratgan savdo mijozlarini ko'radi; org_admin createdBy va regionId bilan filtrlay oladi. total to'lov yozuvlari soni, noyob mijozlar soni emas.",
         "security": [{ "bearerAuth": [] }],
         "parameters": [
           { "name": "month", "in": "query", "schema": { "type": "string", "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$" } },
           { "name": "category", "in": "query", "schema": { "type": "string", "enum": ["installment", "current_month", "other_month", "initial", "unassigned"], "default": "installment" } },
           { "name": "search", "in": "query", "description": "Mijoz ismi, telefonlari, manzili, mahsulot nomi, izohi yoki aniq mijoz ID; 1–100 belgi", "schema": { "type": "string", "minLength": 1, "maxLength": 100 } },
-          { "name": "createdBy", "in": "query", "description": "Faqat super_admin", "schema": { "type": "string" } },
-          { "name": "regionId", "in": "query", "description": "Faqat super_admin", "schema": { "type": "string" } },
+          { "name": "createdBy", "in": "query", "description": "Faqat org_admin", "schema": { "type": "string" } },
+          { "name": "regionId", "in": "query", "description": "Faqat org_admin", "schema": { "type": "string" } },
           { "name": "page", "in": "query", "schema": { "type": "integer", "minimum": 1, "default": 1 } },
           { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 } }
         ],
@@ -828,8 +1273,8 @@
         "parameters": [
           { "name": "month", "in": "query", "schema": { "type": "string", "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$" } },
           { "name": "date", "in": "query", "schema": { "type": "string", "format": "date" } },
-          { "name": "receivedBy", "in": "query", "description": "Faqat super_admin", "schema": { "type": "string" } },
-          { "name": "regionId", "in": "query", "description": "Faqat super_admin", "schema": { "type": "string" } }
+          { "name": "receivedBy", "in": "query", "description": "Faqat org_admin", "schema": { "type": "string" } },
+          { "name": "regionId", "in": "query", "description": "Faqat org_admin", "schema": { "type": "string" } }
         ],
         "responses": { "200": { "description": "Qabul qilingan to'lovlar", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/DashboardCollections" } } } }, "400": { "$ref": "#/components/responses/BadRequest" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" } }
       }
@@ -843,8 +1288,8 @@
           { "name": "date", "in": "query", "schema": { "type": "string", "format": "date" } },
           { "name": "category", "in": "query", "schema": { "type": "string", "enum": ["all", "initial", "installment"], "default": "all" } },
           { "name": "search", "in": "query", "description": "Mijoz ismi, telefonlari, manzili, mahsulot nomi, izohi yoki aniq mijoz ID; 1–100 belgi", "schema": { "type": "string", "minLength": 1, "maxLength": 100 } },
-          { "name": "receivedBy", "in": "query", "description": "Faqat super_admin", "schema": { "type": "string" } },
-          { "name": "regionId", "in": "query", "description": "Faqat super_admin", "schema": { "type": "string" } },
+          { "name": "receivedBy", "in": "query", "description": "Faqat org_admin", "schema": { "type": "string" } },
+          { "name": "regionId", "in": "query", "description": "Faqat org_admin", "schema": { "type": "string" } },
           { "name": "page", "in": "query", "schema": { "type": "integer", "minimum": 1, "default": 1 } },
           { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 } }
         ],
@@ -854,7 +1299,7 @@
     "/reports/revenue": {
       "get": {
         "tags": ["Reports"], "summary": "Kunlik yoki oylik tushum",
-        "description": "paidAt Toshkent vaqti bo'yicha guruhlanadi. Bekor qilingan to'lovlar hisobga olinmaydi. Sana oralig'i ikki tomondan ham kiritiladi; from/to berilmasa bugungi kun olinadi. Faqat super_admin.",
+        "description": "paidAt Toshkent vaqti bo'yicha guruhlanadi. Bekor qilingan to'lovlar hisobga olinmaydi. Sana oralig'i ikki tomondan ham kiritiladi; from/to berilmasa bugungi kun olinadi. Faqat org_admin.",
         "security": [{ "bearerAuth": [] }],
         "parameters": [
           { "name": "from", "in": "query", "schema": { "type": "string", "format": "date" } },
@@ -875,7 +1320,7 @@
     "/reports/sales": {
       "get": {
         "tags": ["Reports"], "summary": "Hudud yoki xodim bo'yicha savdo",
-        "description": "Mijoz createdAt sanasi Toshkent vaqti bo'yicha tanlanadi. salesAmount — yaratilgan savdolarning totalPrice yig'indisi; keyingi to'lovlarga bog'liq emas. Faqat super_admin.",
+        "description": "Mijoz createdAt sanasi Toshkent vaqti bo'yicha tanlanadi. salesAmount — yaratilgan savdolarning totalPrice yig'indisi; keyingi to'lovlarga bog'liq emas. Faqat org_admin.",
         "security": [{ "bearerAuth": [] }],
         "parameters": [
           { "name": "from", "in": "query", "schema": { "type": "string", "format": "date" } },
@@ -896,7 +1341,7 @@
     "/reports/debt": {
       "get": {
         "tags": ["Reports"], "summary": "Joriy va kechikkan qarz",
-        "description": "Joriy remainingBalance yig'indisi va muddati o'tgan oyliklarning qoplanmagan qismi. Moliyalashtirilgan summa (totalPrice - downPayment) termMonths oyga teng taqsimlanadi; birinchi ulush savdodan 1 oy keyin to'lanishi kerak. forMonth ko'rsatilgan to'lov tanlangan va keyingi oylarni, forMonth bo'lmagan to'lov eng eski ochiq oyni qoplaydi. Noto'g'ri/eski ma'lumotlar unclassifiedDebt ga ajratiladi. Faqat joriy holat; tarixiy sana qabul qilinmaydi. Faqat super_admin.",
+        "description": "Joriy remainingBalance yig'indisi va muddati o'tgan oyliklarning qoplanmagan qismi. Moliyalashtirilgan summa (totalPrice - downPayment) termMonths oyga teng taqsimlanadi; birinchi ulush savdodan 1 oy keyin to'lanishi kerak. forMonth ko'rsatilgan to'lov tanlangan va keyingi oylarni, forMonth bo'lmagan to'lov eng eski ochiq oyni qoplaydi. Noto'g'ri/eski ma'lumotlar unclassifiedDebt ga ajratiladi. Faqat joriy holat; tarixiy sana qabul qilinmaydi. Faqat org_admin.",
         "security": [{ "bearerAuth": [] }],
         "parameters": [{ "name": "format", "in": "query", "schema": { "type": "string", "enum": ["json", "csv"], "default": "json" } }],
         "responses": {
@@ -1005,6 +1450,98 @@
       }
     },
     "schemas": {
+        "Organization": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "ownerId": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "active",
+                "blocked",
+                "provisioning"
+              ]
+            },
+            "blockReason": {
+              "type": "string",
+              "nullable": true
+            },
+            "blockedAt": {
+              "type": "string",
+              "nullable": true,
+              "format": "date-time"
+            },
+            "createdAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "updatedAt": {
+              "type": "string",
+              "format": "date-time",
+              "nullable": true
+            }
+          }
+        },
+        "CreateOrganizationRequest": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "owner"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "owner": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "phoneNumber",
+                "password"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                "phoneNumber": {
+                  "type": "string",
+                  "example": "+998901234567",
+                  "description": "O'zbekiston raqami; +998 bilan yoki 9 xonali mahalliy format. Bazada yagona +998 formatida saqlanadi."
+                },
+                "password": {
+                  "type": "string",
+                  "format": "password",
+                  "minLength": 5,
+                  "description": "Kamida 5 belgi, UTF-8 formatida ko'pi bilan 72 bayt."
+                }
+              }
+            }
+          }
+        },
+        "OrganizationResponse": {
+          "type": "object",
+          "properties": {
+            "organization": {
+              "$ref": "#/components/schemas/Organization"
+            },
+            "owner": {
+              "$ref": "#/components/schemas/User"
+            }
+          }
+        },
       "PaymentEditNotification": { "type": "object", "required": ["id", "type", "paymentId", "customerId", "mijoz_id", "customerName", "actorId", "actorName", "actorRole", "createdAt", "auditId", "is_read", "readAt"], "properties": { "id": { "type": "string" }, "type": { "type": "string", "enum": ["payment.updated"] }, "paymentId": { "type": "string" }, "customerId": { "type": "string" }, "mijoz_id": { "type": "integer" }, "customerName": { "type": "string", "nullable": true }, "actorId": { "type": "string" }, "actorName": { "type": "string", "nullable": true }, "actorRole": { "type": "string", "enum": ["sotuvchi", "yiguvchi"] }, "createdAt": { "type": "string", "format": "date-time" }, "auditId": { "type": "string", "description": "O'zgarish tafsilotlarini /customers/{mijoz_id}/audit orqali olish mumkin" }, "is_read": { "type": "boolean" }, "readAt": { "type": "string", "format": "date-time", "nullable": true } } },
       "DashboardPeriod": { "type": "object", "required": ["dueRemainingAmount", "dueCustomerCount", "paidAmount", "paidCustomerCount", "initialPaidAmount", "initialPaidCustomerCount", "otherMonthPaidAmount", "otherMonthPaidCustomerCount", "unassignedPaidAmount", "unassignedPaidCustomerCount"], "properties": { "dueRemainingAmount": { "type": "integer", "description": "Shu oy muddati kelgan oylik ulushning joriy qoplanmagan qismi" }, "dueCustomerCount": { "type": "integer" }, "paidAmount": { "type": "integer", "description": "Davrda qabul qilingan, forMonth davr oyiga teng bo'lgan bo'lib to'lovlar" }, "paidCustomerCount": { "type": "integer" }, "initialPaidAmount": { "type": "integer", "description": "Davrda qabul qilingan boshlang'ich to'lovlar" }, "initialPaidCustomerCount": { "type": "integer" }, "otherMonthPaidAmount": { "type": "integer", "description": "Davrda qabul qilingan, forMonth boshqa oy bo'lgan bo'lib to'lovlar" }, "otherMonthPaidCustomerCount": { "type": "integer" }, "unassignedPaidAmount": { "type": "integer", "description": "Davrda qabul qilingan, forMonth belgilanmagan bo'lib to'lovlar" }, "unassignedPaidCustomerCount": { "type": "integer" } } },
       "DashboardSales": { "type": "object", "required": ["scope", "asOfDate", "timezone", "soldAmount", "salesCount", "fullyPaidCount", "remainingAmount", "remainingCustomerCount", "month", "today"], "properties": { "scope": { "type": "string", "enum": ["all", "me", "filtered"] }, "asOfDate": { "type": "string", "format": "date" }, "timezone": { "type": "string", "enum": ["Asia/Tashkent"] }, "soldAmount": { "type": "integer" }, "salesCount": { "type": "integer" }, "fullyPaidCount": { "type": "integer" }, "remainingAmount": { "type": "integer" }, "remainingCustomerCount": { "type": "integer" }, "month": { "allOf": [{ "$ref": "#/components/schemas/DashboardPeriod" }, { "type": "object", "required": ["month"], "properties": { "month": { "type": "string" } } }] }, "today": { "allOf": [{ "$ref": "#/components/schemas/DashboardPeriod" }, { "type": "object", "required": ["date"], "properties": { "date": { "type": "string", "format": "date" } } }] } } },
@@ -1020,7 +1557,7 @@
       "CreateProductRequest": { "type": "object", "required": ["name", "title", "categoryId", "originalPrice", "minSellingPrice", "warrantyPeriod"], "properties": { "name": { "type": "string", "maxLength": 100, "example": "Samsung A55" }, "title": { "type": "string", "maxLength": 200, "example": "Samsung Galaxy A55 256GB" }, "categoryId": { "type": "string", "description": "Bo'lim IDsi" }, "originalPrice": { "type": "integer", "minimum": 1, "description": "Asl narx, so'mda", "example": 3000000 }, "minSellingPrice": { "type": "integer", "minimum": 1, "description": "Eng past sotilish narxi, so'mda", "example": 2800000 }, "warrantyPeriod": { "$ref": "#/components/schemas/WarrantyPeriodInput" } } },
       "UpdateProductRequest": { "type": "object", "minProperties": 1, "additionalProperties": false, "properties": { "name": { "type": "string", "maxLength": 100 }, "title": { "type": "string", "maxLength": 200 }, "categoryId": { "type": "string" }, "originalPrice": { "type": "integer", "minimum": 1 }, "minSellingPrice": { "type": "integer", "minimum": 1 }, "warrantyPeriod": { "$ref": "#/components/schemas/WarrantyPeriodInput" } } },
       "WarrantyPeriodInput": { "description": "Yil.oy formati: 1.6 = 1 yil 6 oy, 1.10 = 1 yil 10 oy. 10 yoki 11 oy uchun matn yuboring, chunki JSON soni oxirgi nolni saqlamaydi. Oy qismi 0 dan 11 gacha, jami muddat musbat bo'lishi kerak.", "oneOf": [{ "type": "string", "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]{1,2})?$", "example": "1.10" }, { "type": "number", "example": 1.6 }] },
-      "ProductImage": { "type": "object", "properties": { "id": { "type": "string" }, "publicId": { "type": "string", "format": "uuid" }, "url": { "type": "string", "description": "Public fayl URLi; MinIO obyekt nomidan mustaqil" } } },
+      "ProductImage": { "type": "object", "properties": { "id": { "type": "string" }, "publicId": { "type": "string", "format": "uuid" }, "url": { "type": "string", "description": "Bearer token bilan olinadigan fayl URLi; MinIO obyekt nomidan mustaqil" } } },
       "Product": { "type": "object", "required": ["id", "universalId", "name", "title", "categoryId", "originalPrice", "minSellingPrice", "warrantyPeriod", "images", "createdBy", "createdAt"], "properties": { "id": { "type": "string" }, "universalId": { "type": "string", "pattern": "^UD-[0-9]{9,}$", "example": "UD-261015001", "description": "UD + Toshkent sanasi YYMMDD + kunlik tartib raqami (kamida 3 xonali)" }, "name": { "type": "string" }, "title": { "type": "string" }, "categoryId": { "type": "string" }, "originalPrice": { "type": "integer", "nullable": true, "description": "Eski mahsulotlarda null bo'lishi mumkin" }, "minSellingPrice": { "type": "integer", "nullable": true, "description": "Eski mahsulotlarda null bo'lishi mumkin" }, "warrantyPeriod": { "type": "string", "nullable": true, "description": "Yil.oy ko'rinishida; 1.6 = 1 yil 6 oy. Eski mahsulotlarda null.", "example": "1.6" }, "images": { "type": "array", "maxItems": 10, "items": { "$ref": "#/components/schemas/ProductImage" } }, "createdBy": { "type": "string" }, "createdAt": { "type": "string", "format": "date-time" }, "updatedAt": { "type": "string", "format": "date-time", "nullable": true } } },
       "ProductResponse": { "type": "object", "properties": { "product": { "$ref": "#/components/schemas/Product" } } },
       "Health": {
@@ -1030,37 +1567,199 @@
       },
       "User": {
         "type": "object",
-        "required": ["id", "login", "role", "name", "description", "avatarUrl", "createdAt", "updatedAt"],
+        "required": [
+          "id",
+          "role",
+          "name",
+          "description",
+          "avatarUrl",
+          "createdAt",
+          "updatedAt",
+          "phoneNumber",
+          "roles",
+          "organizationId"
+        ],
         "properties": {
-          "id": { "type": "string" },
-          "login": { "type": "string" },
-          "role": { "type": "string", "enum": ["super_admin", "yiguvchi", "sotuvchi", "product_creator"] },
-          "name": { "type": "string", "example": "Ali Valiyev" },
-          "description": { "type": "string", "example": "Toshkent filiali" },
-          "avatarUrl": { "type": "string", "nullable": true, "description": "Xodim avatarining public URLi; avatar bo'lmasa null" },
-          "createdAt": { "type": "string", "format": "date-time", "nullable": true },
-          "updatedAt": { "type": "string", "format": "date-time", "nullable": true }
+          "id": {
+            "type": "string"
+          },
+          "login": {
+            "type": "string",
+            "nullable": true
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "super_admin",
+              "org_admin",
+              "employee"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "example": "Ali Valiyev"
+          },
+          "description": {
+            "type": "string",
+            "example": "Toshkent filiali"
+          },
+          "avatarUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "Bearer token bilan olinadigan avatar URLi; avatar bo'lmasa null."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "phoneNumber": {
+            "type": "string",
+            "example": "+998901234567",
+            "description": "O'zbekiston raqami; +998 bilan yoki 9 xonali mahalliy format. Bazada yagona +998 formatida saqlanadi.",
+            "nullable": true
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "product_creator",
+                "sotuvchi",
+                "yiguvchi"
+              ]
+            }
+          },
+          "organizationId": {
+            "type": "string",
+            "nullable": true
+          }
         }
       },
       "LoginRequest": {
         "type": "object",
-        "required": ["login", "password"],
+        "required": [
+          "password"
+        ],
+        "oneOf": [
+          {
+            "required": [
+              "login"
+            ],
+            "not": {
+              "required": [
+                "phoneNumber"
+              ]
+            }
+          },
+          {
+            "required": [
+              "phoneNumber"
+            ],
+            "not": {
+              "required": [
+                "login"
+              ]
+            }
+          }
+        ],
         "properties": {
-          "login": { "type": "string", "maxLength": 100, "example": "admin" },
-          "password": { "type": "string", "format": "password", "example": "your-password" },
-          "clientType": { "type": "string", "enum": ["mobile", "web"], "default": "mobile" }
+          "login": {
+            "type": "string",
+            "description": "Faqat super_admin uchun."
+          },
+          "phoneNumber": {
+            "type": "string",
+            "example": "+998901234567",
+            "description": "O'zbekiston raqami; +998 bilan yoki 9 xonali mahalliy format. Bazada yagona +998 formatida saqlanadi."
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "minLength": 5,
+            "description": "Kamida 5 belgi, UTF-8 formatida ko'pi bilan 72 bayt."
+          },
+          "clientType": {
+            "type": "string",
+            "enum": [
+              "mobile",
+              "web"
+            ],
+            "default": "mobile"
+          },
+          "activeMode": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "product_creator",
+              "sotuvchi",
+              "yiguvchi",
+              null
+            ]
+          }
         }
       },
       "LoginResponse": {
         "type": "object",
-        "required": ["token", "accessToken", "expiresIn", "refreshExpiresAt", "user"],
+        "required": [
+          "token",
+          "accessToken",
+          "expiresIn",
+          "refreshExpiresAt",
+          "user"
+        ],
         "properties": {
-          "token": { "type": "string", "description": "Moslik uchun accessToken bilan bir xil 15 daqiqalik JWT" },
-          "accessToken": { "type": "string", "description": "15 daqiqalik JWT; Authorization: Bearer orqali yuboriladi" },
-          "expiresIn": { "type": "integer", "example": 900, "description": "Access token muddati soniyada" },
-          "refreshExpiresAt": { "type": "string", "format": "date-time", "description": "Oxirgi refresh yoki logindan 30 kun keyingi vaqt" },
-          "refreshToken": { "type": "string", "description": "Faqat mobile clientType uchun; webda HttpOnly Secure cookie ishlatiladi" },
-          "user": { "$ref": "#/components/schemas/User" }
+          "token": {
+            "type": "string",
+            "description": "Moslik uchun accessToken bilan bir xil 15 daqiqalik JWT"
+          },
+          "accessToken": {
+            "type": "string",
+            "description": "15 daqiqalik JWT; Authorization: Bearer orqali yuboriladi"
+          },
+          "expiresIn": {
+            "type": "integer",
+            "example": 900,
+            "description": "Access token muddati soniyada"
+          },
+          "refreshExpiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Oxirgi refresh yoki logindan 30 kun keyingi vaqt"
+          },
+          "refreshToken": {
+            "type": "string",
+            "description": "Faqat mobile clientType uchun; webda HttpOnly Secure cookie ishlatiladi"
+          },
+          "user": {
+            "$ref": "#/components/schemas/User"
+          },
+          "activeMode": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "product_creator",
+              "sotuvchi",
+              "yiguvchi",
+              null
+            ]
+          },
+          "availableModes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "product_creator",
+                "sotuvchi",
+                "yiguvchi"
+              ]
+            }
+          }
         }
       },
       "RefreshRequest": {
@@ -1070,30 +1769,80 @@
       },
       "MeResponse": {
         "type": "object",
-        "required": ["user"],
-        "properties": { "user": { "$ref": "#/components/schemas/User" } }
+        "required": [
+          "user"
+        ],
+        "properties": {
+          "user": {
+            "$ref": "#/components/schemas/User"
+          },
+          "activeMode": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "product_creator",
+              "sotuvchi",
+              "yiguvchi",
+              null
+            ]
+          }
+        }
       },
       "CreateUserRequest": {
         "type": "object",
-        "required": ["login", "password", "role", "name"],
+        "additionalProperties": false,
+        "required": [
+          "phoneNumber",
+          "password",
+          "name"
+        ],
         "properties": {
-          "login": { "type": "string", "maxLength": 100, "example": "ali" },
-          "password": { "type": "string", "format": "password", "minLength": 5, "maxLength": 5, "pattern": "^[0-9]{5}$", "example": "12345" },
-          "role": { "type": "string", "enum": ["yiguvchi", "sotuvchi", "product_creator"] },
-          "name": { "type": "string", "maxLength": 100, "example": "Ali Valiyev" },
-          "description": { "type": "string", "maxLength": 1000, "example": "Toshkent filiali" }
-        }
+          "phoneNumber": {
+            "type": "string",
+            "example": "+998901234567",
+            "description": "O'zbekiston raqami; +998 bilan yoki 9 xonali mahalliy format. Bazada yagona +998 formatida saqlanadi."
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "minLength": 5,
+            "description": "Kamida 5 belgi, UTF-8 formatida ko'pi bilan 72 bayt."
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 1000
+          }
+        },
+        "description": "Faqat org_admin yaratadi. Uchala xodim vakolati avtomatik beriladi; role yoki roles yuborilmaydi."
       },
       "UpdateUserRequest": {
         "type": "object",
-        "minProperties": 1,
         "additionalProperties": false,
+        "minProperties": 1,
         "properties": {
-          "login": { "type": "string", "maxLength": 100 },
-          "password": { "type": "string", "format": "password", "minLength": 5, "maxLength": 5, "pattern": "^[0-9]{5}$", "example": "54321" },
-          "role": { "type": "string", "enum": ["yiguvchi", "sotuvchi", "product_creator"] },
-          "name": { "type": "string", "maxLength": 100 },
-          "description": { "type": "string", "maxLength": 1000 }
+          "phoneNumber": {
+            "type": "string",
+            "example": "+998901234567",
+            "description": "O'zbekiston raqami; +998 bilan yoki 9 xonali mahalliy format. Bazada yagona +998 formatida saqlanadi."
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "minLength": 5,
+            "description": "Kamida 5 belgi, UTF-8 formatida ko'pi bilan 72 bayt."
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 1000
+          }
         }
       },
       "UsersResponse": {
@@ -1186,8 +1935,8 @@
           "providerName": { "type": "string", "nullable": true, "description": "provider=other uchun ilova nomi" },
           "status": { "type": "string", "enum": ["active", "voided"], "description": "Eski to'lovlarda ham active qaytadi" },
           "voidedAt": { "type": "string", "format": "date-time", "nullable": true },
-          "voidedBy": { "type": "string", "nullable": true, "description": "Bekor qilgan super_admin IDsi" },
-          "voidedByName": { "type": "string", "nullable": true, "description": "Bekor qilgan superadmin ismi yoki logini" },
+          "voidedBy": { "type": "string", "nullable": true, "description": "Bekor qilgan org_admin IDsi" },
+          "voidedByName": { "type": "string", "nullable": true, "description": "Bekor qilgan boshliq ismi yoki logini" },
           "voidReason": { "type": "string", "nullable": true, "description": "Bekor qilish sababi" }
         }
       },
@@ -1216,7 +1965,7 @@
           "description": { "type": "string" },
           "payments": { "type": "array", "items": { "$ref": "#/components/schemas/Payment" } },
           "createdBy": { "type": "string" },
-          "createdByRole": { "type": "string", "enum": ["super_admin", "sotuvchi", "yiguvchi"] },
+          "createdByRole": { "type": "string", "enum": ["org_admin", "employee"] },
           "createdAt": { "type": "string", "format": "date-time" }
         }
       },
@@ -1234,7 +1983,7 @@
           "address": { "type": "string", "nullable": true, "maxLength": 500 },
           "lat": { "type": "number", "minimum": -90, "maximum": 90 },
           "long": { "type": "number", "minimum": -180, "maximum": 180 },
-          "assignedTo": { "type": "string", "nullable": true, "description": "Faqat super_admin" }
+          "assignedTo": { "type": "string", "nullable": true, "description": "Faqat org_admin" }
         }
       },
       "UpdateCustomerTermsRequest": {
@@ -1492,8 +2241,18 @@
       } },
       "Error": {
         "type": "object",
-        "required": ["message"],
-        "properties": { "message": { "type": "string" } }
+        "required": [
+          "message"
+        ],
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          }
+        }
       }
     }
   }

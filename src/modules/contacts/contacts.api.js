@@ -1,6 +1,6 @@
+const { hasAnyRole } = require('../../constants/roles');
 const { ObjectId } = require('mongodb');
 
-const ROLES = new Set(['super_admin', 'sotuvchi', 'yiguvchi']);
 const dayFormatter = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Asia/Tashkent', year: 'numeric', month: '2-digit', day: '2-digit',
 });
@@ -57,7 +57,7 @@ async function publicContact(contact, payments, now) {
 
 function registerContactRoutes(app, { authenticate, customers, contacts, payments, logger, now }) {
   app.post('/customers/:mijoz_id/contacts', authenticate, async (req, res) => {
-    if (!ROLES.has(res.locals.currentUser.role)) return res.status(403).json({ message: 'Bu amal uchun ruxsat yo‘q.' });
+    if (!hasAnyRole(res.locals.currentUser, ['org_admin', 'sotuvchi', 'yiguvchi'])) return res.status(403).json({ message: 'Bu amal uchun ruxsat yo‘q.' });
     if (!/^[1-9]\d*$/.test(req.params.mijoz_id) || !Number.isSafeInteger(Number(req.params.mijoz_id))) return res.status(400).json({ message: 'mijoz_id noto‘g‘ri.' });
     const body = req.body;
     if (!body || typeof body !== 'object' || Array.isArray(body) ||
@@ -102,7 +102,7 @@ function registerContactRoutes(app, { authenticate, customers, contacts, payment
   });
 
   app.get('/customers/:mijoz_id/contacts', authenticate, async (req, res) => {
-    if (!ROLES.has(res.locals.currentUser.role)) return res.status(403).json({ message: 'Bu amal uchun ruxsat yo‘q.' });
+    if (!hasAnyRole(res.locals.currentUser, ['org_admin', 'sotuvchi', 'yiguvchi'])) return res.status(403).json({ message: 'Bu amal uchun ruxsat yo‘q.' });
     if (!/^[1-9]\d*$/.test(req.params.mijoz_id) || !Number.isSafeInteger(Number(req.params.mijoz_id))) return res.status(400).json({ message: 'mijoz_id noto‘g‘ri.' });
     let paging;
     try { paging = pagination(req.query); }
@@ -123,7 +123,7 @@ function registerContactRoutes(app, { authenticate, customers, contacts, payment
   });
 
   app.get('/contacts/follow-ups', authenticate, async (req, res) => {
-    if (!ROLES.has(res.locals.currentUser.role)) return res.status(403).json({ message: 'Bu amal uchun ruxsat yo‘q.' });
+    if (!hasAnyRole(res.locals.currentUser, ['org_admin', 'sotuvchi', 'yiguvchi'])) return res.status(403).json({ message: 'Bu amal uchun ruxsat yo‘q.' });
     let paging;
     try {
       paging = pagination(req.query, ['page', 'limit', 'through', 'assignedTo']);
@@ -160,7 +160,7 @@ function registerContactRoutes(app, { authenticate, customers, contacts, payment
   });
 
   app.get('/contacts/call-list', authenticate, async (req, res) => {
-    if (!ROLES.has(res.locals.currentUser.role)) return res.status(403).json({ message: 'Bu amal uchun ruxsat yo‘q.' });
+    if (!hasAnyRole(res.locals.currentUser, ['org_admin', 'sotuvchi', 'yiguvchi'])) return res.status(403).json({ message: 'Bu amal uchun ruxsat yo‘q.' });
     let paging;
     try {
       paging = pagination(req.query, ['page', 'limit', 'status', 'from', 'to', 'assignedTo', 'outcome']);
@@ -206,7 +206,7 @@ function registerContactRoutes(app, { authenticate, customers, contacts, payment
   });
 
   app.get('/contacts/broken-promises', authenticate, async (req, res) => {
-    if (!ROLES.has(res.locals.currentUser.role)) return res.status(403).json({ message: 'Bu amal uchun ruxsat yo‘q.' });
+    if (!hasAnyRole(res.locals.currentUser, ['org_admin', 'sotuvchi', 'yiguvchi'])) return res.status(403).json({ message: 'Bu amal uchun ruxsat yo‘q.' });
     let paging;
     try {
       paging = pagination(req.query, ['page', 'limit', 'assignedTo']);

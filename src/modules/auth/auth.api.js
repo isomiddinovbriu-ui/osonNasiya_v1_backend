@@ -1,6 +1,7 @@
 const bcrypt = require('bcryptjs');
 const { ROLES } = require('../../constants/roles');
 const { publicUser } = require('../users/users.presenter');
+const { normalizePhone } = require('./phone');
 const {
   ACCESS_SECONDS, COOKIE_NAME, signAccessToken, refreshCookie,
   createSession, rotateSession, revokeSession,
@@ -9,7 +10,7 @@ const {
 const WINDOW_MS = 15 * 60 * 1000;
 const MAX_FAILURES = 10;
 
-function registerAuthRoutes(app, { users, loginRequests, refreshSessions, jwtSecret, authenticate, logger, now }) {
+function registerAuthRoutes(app, { users, organizations, loginRequests, refreshSessions, jwtSecret, authenticate, logger, now }) {
   const attempts = new Map();
 
   function cookieToken(req) {
@@ -25,6 +26,8 @@ function registerAuthRoutes(app, { users, loginRequests, refreshSessions, jwtSec
     return res.json({
       token: accessToken, accessToken, expiresIn: ACCESS_SECONDS,
       refreshExpiresAt: session.expiresAt,
+      activeMode: session.activeMode ?? null,
+      availableModes: user.role === 'employee' ? user.roles : [],
       ...(session.clientType === 'mobile' && { refreshToken }),
       user: publicUser(user),
     });
@@ -32,6 +35,8 @@ function registerAuthRoutes(app, { users, loginRequests, refreshSessions, jwtSec
 
   app.post('/auth/login', async (req, res) => {
     const login = typeof req.body?.login === 'string' ? req.body.login.trim().toLowerCase() : '';
+    const phoneNumber = normalizePhone(req.body?.phoneNumber);
+    const activeMode = req.body?.activeMode ?? null;
     const password = typeof req.body?.password === 'string' ? req.body.password : '';
     const clientType = req.body?.clientType ?? 'mobile';
     let recordAttempted = false;
@@ -40,19 +45,20 @@ function registerAuthRoutes(app, { users, loginRequests, refreshSessions, jwtSec
       await loginRequests.insertOne({
         createdAt: new Date(now()),
         login,
+        phoneNumber,
         ip: req.ip,
         userAgent: req.get('User-Agent') || null,
         status,
         userId,
       });
     };
-    if (!login || !password || login.length > 100 || password.length > 1024 ||
+    if ((!login && !phoneNumber) || (login && req.body?.phoneNumber !== undefined) || !password || login.length > 100 || password.length > 1024 ||
         !['mobile', 'web'].includes(clientType)) {
       await record(400);
       return res.status(400).json({ message: 'Login va parolni kiriting.' });
     }
 
-    const key = `${req.ip}:${login}`;
+    const key = `${req.ip}:${phoneNumber || login}`;
     const previous = attempts.get(key);
     if (previous && previous.until > now() && previous.count >= MAX_FAILURES) {
       await record(429);
@@ -60,7 +66,7 @@ function registerAuthRoutes(app, { users, loginRequests, refreshSessions, jwtSec
     }
 
     try {
-      const user = await users.findOne({ login });
+      const user = await users.findOne(phoneNumber ? { phoneNumber, role: { $in: ['org_admin', 'employee'] } } : { login, role: 'super_admin' });
       const valid = user && !user.deletedAt && ROLES.has(user.role) && await bcrypt.compare(password, user.passwordHash);
       if (!valid) {
         const current = attempts.get(key);
@@ -71,8 +77,22 @@ function registerAuthRoutes(app, { users, loginRequests, refreshSessions, jwtSec
         return res.status(401).json({ message: 'Login yoki parol noto‘g‘ri.' });
       }
 
+      let organizationVersion = null;
+      if (user.role !== 'super_admin') {
+        const organization = user.organizationId && await organizations.findOne({ _id: user.organizationId });
+        if (!organization || organization.status !== 'active') {
+          await record(403, user._id);
+          return res.status(403).json({ message: 'Tashkilot bloklangan.', reason: organization?.blockReason ?? null });
+        }
+        organizationVersion = organization.sessionVersion;
+      }
+      if (activeMode !== null && (user.role !== 'employee' || !user.roles?.includes(activeMode))) {
+        await record(400, user._id);
+        return res.status(400).json({ message: 'Ish rejimi noto‘g‘ri.' });
+      }
+
       attempts.delete(key);
-      const { refreshToken, session } = await createSession(refreshSessions, user, clientType, now);
+      const { refreshToken, session } = await createSession(refreshSessions, user, clientType, now, activeMode, organizationVersion);
       await record(200, user._id);
       return tokenResponse(res, user, session, refreshToken);
     } catch (error) {
@@ -93,7 +113,7 @@ function registerAuthRoutes(app, { users, loginRequests, refreshSessions, jwtSec
     const refreshToken = fromCookie || req.body?.refreshToken;
     if (!refreshToken) return res.status(401).json({ message: 'Sessiya tugadi.' });
     try {
-      const rotated = await rotateSession(refreshSessions, users, refreshToken, now);
+      const rotated = await rotateSession(refreshSessions, users, refreshToken, now, organizations);
       if (!rotated) return res.status(401).json({ message: 'Sessiya tugadi.' });
       return tokenResponse(res, rotated.user, rotated.session, rotated.refreshToken);
     } catch (error) {
@@ -117,7 +137,18 @@ function registerAuthRoutes(app, { users, loginRequests, refreshSessions, jwtSec
 
   app.get('/auth/me', authenticate, (_req, res) => {
     res.set('Cache-Control', 'no-store');
-    return res.json({ user: publicUser(res.locals.currentUser) });
+    return res.json({ user: publicUser(res.locals.currentUser), activeMode: res.locals.session?.activeMode ?? null });
+  });
+
+  app.patch('/auth/mode', authenticate, async (req, res) => {
+    const user = res.locals.currentUser;
+    const mode = req.body?.activeMode;
+    if (user.role !== 'employee' || !user.roles?.includes(mode) || !res.locals.session ||
+        Object.keys(req.body || {}).some((key) => key !== 'activeMode')) {
+      return res.status(400).json({ message: 'Ish rejimi noto‘g‘ri.' });
+    }
+    await refreshSessions.updateOne({ _id: res.locals.session._id, revokedAt: null }, { $set: { activeMode: mode } });
+    return res.json({ activeMode: mode, user: publicUser(user) });
   });
 }
 

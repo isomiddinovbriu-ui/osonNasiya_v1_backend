@@ -1,3 +1,4 @@
+const { isAdmin } = require('../../constants/roles');
 const { localDate, dateRange, overdueAmount, monthlyExpected, installmentDueDate, csv } = require('./reports.service');
 const { allocatePayments } = require('../payments/payment-allocations');
 
@@ -26,7 +27,7 @@ function registerReportRoutes(app, { authenticate, customers, payments, regions,
   }
 
   function requireAdmin(_req, res, next) {
-    if (res.locals.currentUser.role !== 'super_admin') return res.status(403).json({ message: 'Hisobotlar faqat super_admin uchun.' });
+    if (!isAdmin(res.locals.currentUser)) return res.status(403).json({ message: 'Hisobotlar faqat org_admin uchun.' });
     return next();
   }
 

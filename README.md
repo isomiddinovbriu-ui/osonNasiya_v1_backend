@@ -1,0 +1,160 @@
+# OsonNasiya backend
+
+Express, CommonJS, MongoDB va MinIO asosidagi tashkilotlar uchun nasiya savdo API.
+
+## Tashkilotlar va foydalanuvchilar
+
+- `super_admin`: server ishga tushganda mavjudligi tekshiriladi; faqat yo'q bo'lsa yaratiladi. Mavjud ID va parol saqlanadi. Tashkilot va uning yagona boshlig'ini yaratadi, tashkilotni sabab bilan bloklaydi yoki faollashtiradi.
+- `org_admin`: o'z tashkilotidagi xodimlar, mijozlar, katalog, to'lovlar va hisobotlarni boshqaradi.
+- `employee`: boshliq yaratgan har bir xodimga `product_creator`, `sotuvchi`, `yiguvchi` vakolatlari avtomatik beriladi. Yaratishda va tahrirlashda `role` yoki `roles` yuborish qabul qilinmaydi.
+
+Tashkilotga tegishli collectionlar autentifikatsiyadan olingan `organizationId` bilan cheklanadi. ID, qidiruv, hisobot, agregatsiya va bog'langan yozuvlar ham shu doirada ishlaydi. Mijoz va mahsulot raqamlari umumiy counter orqali butun tizimda yagona; to'lov ilovalari katalogi umumiy xizmat ma'lumoti.
+
+Super admin biznes endpointlari orqali tashkilot ma'lumotlarini boshqarmaydi; u `/organizations` orqali tashkilotlarni boshqaradi.
+
+## Ishga tushirish va eski bazani tozalash
+
+`.env` uchun `.env.example` dagi MongoDB, JWT, MinIO va super admin sozlamalari kerak.
+
+```bash
+npm install
+npm run check
+npm run dev
+```
+
+Eski yagona tashkilot modelidan o'tishda API serverni to'xtating:
+
+```bash
+npm run reset:organizations
+npm run reset:organizations -- --apply
+```
+
+Birinchi buyruq faqat ko'rib chiqish uchun sonlarni chiqaradi. `--apply` super admindan boshqa barcha foydalanuvchilarni, tashkilotlar va loyiha ma'lumotlarini, sessiyalarni hamda o'chirilayotgan yozuvlarga bog'langan MinIO rasmlarini o'chiradi. Bu server har ishga tushganda bajarilmaydi. Noma'lum collection topilsa tozalash to'xtaydi. `payment_apps` xizmat katalogi keyingi server ishga tushishida qayta to'ldiriladi.
+
+Eski `seed:demo`, `seed:catalog`, `seed:regions` buyruqlari yangi tashkilot modeliga mos kelmagani uchun npm skriptlaridan olib tashlangan.
+
+## Asosiy endpointlar
+
+| Amal | Endpoint | Kim bajaradi |
+|---|---|---|
+| Tashkilot va bitta boshliq yaratish | `POST /organizations` | super_admin |
+| Tashkilotlar ro'yxati | `GET /organizations?page=1&limit=20` | super_admin |
+| Tashkilot va boshliq | `GET /organizations/:id` | super_admin |
+| Bloklash / faollashtirish | `PATCH /organizations/:id/status` | super_admin |
+| Xodim yaratish / ro'yxat | `POST /users`, `GET /users` | org_admin |
+| Xodimni olish / tahrirlash / o'chirish | `GET/PATCH/DELETE /users/:id` | org_admin |
+| Kirish / yangilash / chiqish | `POST /auth/login`, `/auth/refresh`, `/auth/logout` | foydalanuvchi |
+| Joriy foydalanuvchi | `GET /auth/me` | foydalanuvchi |
+| UI ish rejimini almashtirish | `PATCH /auth/mode` | employee |
+
+Tashkilot yaratish:
+
+```json
+{"name":"Tashkilot A","owner":{"name":"Boshliq","phoneNumber":"+998901234567","password":"your-password"}}
+```
+
+Xodim yaratish:
+
+```json
+{"name":"Ali","phoneNumber":"+998901234568","password":"your-password"}
+```
+
+Tashkilotni bloklash: `{"status":"blocked","reason":"Shartnoma to'xtatilgan"}`. Sabab 1-500 belgi. Faollashtirish: `{"status":"active"}`. Bloklash barcha eski sessiyalarni bekor qiladi; qayta faollashtirilgandan keyin ham yangi login talab qilinadi.
+
+## Login va sessiya
+
+Super admin `{"login":"admin","password":"..."}` yuboradi. Boshliq va xodimlar `{"phoneNumber":"+998901234567","password":"..."}` yuboradi. Telefon butun tizim bo'yicha yagona, 9 xonali mahalliy format ham qabul qilinadi va `+998` formatida saqlanadi. Parol kamida 5 belgi, UTF-8 formatida ko'pi bilan 72 bayt; faqat xesh saqlanadi.
+
+Access token 15 daqiqa (`expiresIn: 900`), refresh sessiyasi oxirgi login yoki refreshdan 30 kun amal qiladi. `clientType: "mobile"` standart; mobil ilova refresh tokenni xavfsiz saqlaydi. `clientType: "web"` uchun refresh token `HttpOnly; Secure; SameSite=Strict` cookieda beriladi: HTTPS va `credentials: "include"` kerak. Refresh har safar tokenni almashtiradi; eski token qayta ishlatilmaydi. Chiqishda shu sessiya bekor qilinadi.
+
+Xodim loginida ixtiyoriy `activeMode: "sotuvchi"` yoki `"yiguvchi"` yoki `"product_creator"` yuboriladi. Tanlanmasa `activeMode: null` va `availableModes` qaytadi; ilova tanlov ekranini ochishi mumkin. `PATCH /auth/mode` ga `{"activeMode":"yiguvchi"}` yuborib qayta loginsiz almashtiriladi. Rejim faqat UI uchun: xodim har qanday rejimda uchala vakolatdan foydalanadi.
+
+Telefonni bir oy eslab qolish mobil/web ilovada amalga oshiriladi; backend parolsiz login bermaydi. Ushbu repozitoriy faqat backendni saqlaydi.
+
+Mahsulot rasmlari va avatar URLlari ham Bearer token talab qiladi; frontend ularni autentifikatsiyali so'rov orqali oladi. CORS so'rovdagi Originni qaytaradi va cookie bilan so'rovlarga ruxsat beradi.
+
+## Tekshiruv
+
+```bash
+npm run check
+npm run test:organizations
+```
+
+Yangi integratsion testlar `TEST_MONGODB_URI` yoki `.env` dagi MongoDB serverida alohida `osonnasiya_test_org_<tasodifiy ID>` bazasini yaratadi va testdan so'ng faqat shu bazani o'chiradi. Asosiy bazaga tegmaydi. Mahalliy eski `*.test.js` fayllaridagi yagona rol/login shartnomalari yangi APIga moslashtirilishi kerak; `npm test` ularni ham topadi.
+
+Swagger: `/docs`, OpenAPI: `/openapi.json`.
+
+## Mijozlar, to'lovlar va hisobotlar
+
+Mijozlar ro‘yxati `GET /customers` orqali olinadi (Bearer token kerak). Masalan, `GET /customers?regionId=<id>&name=Ali&hasDebt=true&page=1&limit=20`. `phoneNumber` filtri asosiy va qo‘shimcha telefon raqamlarining ikkalasidan ham qidiradi: `GET /customers?phoneNumber=90123`. Javobda `customers`, `total`, `page`, `limit` qaytadi. Barcha filtrlar, jumladan narx oralig‘i (`totalPriceMin`, `totalPriceMax`), sana (`createdFrom`, `createdTo`) va to‘lov filtrlari Swagger `/docs` sahifasida ko‘rsatilgan.
+
+Yaqin mijozlarni olish uchun `GET /customers/nearby?lat=41.2995&long=69.2401&radiusMeters=1000` yuboring (Bearer token kerak). `radiusMeters` metrda butun son (`1000` = 1 km, `12345` = 12.345 km); javobda `customers` va `total`, har bir mijozda `distanceKm` kilometrda qaytadi. Masofa to‘g‘ri chiziq bo‘yicha hisoblanadi va natijalar eng yaqindan tartiblanadi.
+
+Har bir mijozga `mijoz_id` soni avtomatik beriladi. Mijoz API javoblarida MongoDB `_id` ko‘rsatilmaydi: `GET /customers?mijoz_id=1` bilan ro‘yxatni filtrlang, `GET /customers/1` bilan bitta mijozni oling va `POST /customers/1/payments` orqali to‘lov yozing. `npm run migrate:customer-ids` eski mijozlarni yaratilgan vaqt bo‘yicha raqamlaydi; server ishga tushganda ham shu migratsiya tekshiriladi. Counter saqlangani uchun raqamlar qayta ishlatilmaydi; muvaffaqiyatsiz yaratishdan so‘ng orada bo‘sh raqam qolishi mumkin.
+
+Har bir to‘lovga `paymentId` avtomatik beriladi: `POST /customers/{mijoz_id}/payments` javobida yuqori darajadagi `paymentId` va `payment.paymentId` qaytadi. `POST /customers` ning boshlang‘ich to‘lovi ham `customer.payments[0].paymentId` bilan qaytadi. Eski `id` kaliti moslik uchun saqlangan va `paymentId` bilan bir xil; `GET /customers?paymentId=<id>` filtri ishlaydi.
+
+To‘lov usuli `cash` (naqd), `transfer` (eski o‘tkazma turi), `card` (bank kartasi) yoki `payment_app` (to‘lov ilovasi) bo‘ladi. `GET /payments/options` (Bearer token kerak) ilova tanlovi uchun usullarni va `payment_apps` collectiondagi 48 ta ilovani 5 kategoriyada qaytaradi. `POST /customers` dagi `paymentMethod` ham, `POST /customers/{mijoz_id}/payments` dagi `method` ham shu turlardan foydalanadi. Karta to‘lovi uchun `cardNumber` yuboriladi; baza va API javobida faqat `cardLast4` saqlanadi. Ilova to‘lovi uchun GET javobidagi `provider` kodi yuboriladi (masalan, `click`, `payme`, `paynet`); ro‘yxatda yo‘q ilova uchun `provider: "other"` va `providerName` yuboring. `npm run seed:payment-apps` ro‘yxatni bazaga takrorlamasdan yozadi; server ishga tushganda ham seed yangilanadi. Bu faqat qabul qilingan to‘lovni qayd etadi, provayder orqali avtomatik pul yechmaydi.
+
+`payment_app` to‘lovida `provider` bilan birga pul yuborilgan `cardNumber` ham majburiy: masalan, `{"amount":100000,"method":"payment_app","provider":"click","cardNumber":"8600 1234 1234 5678","forMonth":"2026-06"}`. Boshlang‘ich to‘lovda ham `paymentMethod: "payment_app"`, `provider` va `cardNumber` birga yuboriladi. To‘liq raqam qaytarilmaydi va saqlanmaydi; javobda `cardLast4: "5678"` bo‘ladi. Eski ilova to‘lovlarida `cardLast4: null` bo‘lishi mumkin.
+
+To‘lovlar alohida `payments` collectionda saqlanadi. Har bir yozuvda `customerId` (MongoDB mijoz IDsi), `mijoz_id`, `type`, `amount`, `method`, `receivedBy` va `paidAt` bor. Mijoz API javobidagi `payments` tarixi shu collectiondan olinadi. Server ishga tushganda eski `customers.payments` yozuvlarini takrorlamasdan ko‘chiradi; kerak bo‘lsa `npm run migrate:payments` buyrug‘ini alohida bajaring. Yangi mijoz va to‘lovlar mijoz balansi bilan ketma-ket yoziladi; xatoda avvalgi yozuvlar qaytariladi.
+
+`termMonths` kelishilgan muddatni bildiradi, ammo to‘lov summasi yoki sanasiga qattiq cheklov qo‘ymaydi. Masalan, 1 200 000 so‘m qarz va 12 oy muddatda birinchi oy 300 000, ikkinchi oy 0, uchinchi oy 50 000 so‘m to‘lash mumkin: faqat haqiqiy to‘lovlar `payments`ga yoziladi va qoldiq 850 000 so‘m bo‘ladi. 12 oydan keyin ham qoldiqni to‘lash mumkin. Har bir kiritilgan summa musbat butun so‘m bo‘lishi va qolgan qarzdan oshmasligi kerak; oxirgi to‘lov istalgancha kichik bo‘lishi mumkin.
+
+Keyingi to‘lovda `forMonth` qaysi oy uchun to‘langanini bildiradi: `POST /customers/1/payments` ga `{"amount":100000,"method":"cash","forMonth":"2026-06"}` yuborish mumkin. `paidAt` haqiqiy qabul qilingan sana bo‘lib qoladi, shuning uchun oktabrda iyun yoki iyul qarzini yopish mumkin. Ikkala oy uchun alohida to‘lov yoziladi; bir oyga bir necha qisman to‘lov ham mumkin. `GET /customers?paymentMonth=2026-06` shu oyga tegishli to‘lovi bor mijozlarni topadi. Eski oy belgilanmagan to‘lovlar javobida `forMonth: null` qaytadi. Oy bo‘yicha avtomatik penya yoki majburiy summa hisoblanmaydi.
+
+Oddiy keyingi to‘lov `POST /customers/{mijoz_id}/payments` orqali avvalgidek bajariladi; body ichida `dailyPlanId` yuborilmaydi. Kunlik reja orqali to‘lov uchun alohida `POST /daily-plans/{planId}/customers/{mijoz_id}/payments` ishlatiladi. Uning body maydonlari oddiy to‘lov bilan bir xil (`amount`, `method`, ixtiyoriy `forMonth` va usulga tegishli maydonlar); reja ID si URLda bo‘ladi. Bunday to‘lov faqat reja ochiq, reja sanasi bugungi Toshkent kuni va mijoz reja hududida bo‘lsa qabul qilinadi. Oddiy to‘lovning `dailyPlanId` qiymati javobda `null` bo‘ladi.
+
+Mahsulotning `universalId` maydoni `UD-YYMMDDNNN` ko‘rinishida avtomatik beriladi: masalan, `UD-261015001`. Sana Toshkent vaqti bo‘yicha olinadi, tartib raqami har kuni `001`dan boshlanadi; `099`dan keyin `100`, `999`dan keyin `1000` bo‘ladi. U barcha mahsulot GET javoblarida va yaratish/yangilash javoblarida qaytadi; mavjud MongoDB `id` ham saqlanadi. `GET /products/search?search=UD-261015001` bilan qidirish mumkin. `npm run migrate:product-ids` mavjud mahsulotlarni yaratilgan sanasi bo‘yicha raqamlaydi; server ishga tushganda ham tekshiriladi.
+
+Mahsulot yaratishda `warrantyPeriod` majburiy: `1.6` — 1 yil 6 oy. 10 yoki 11 oy uchun `"1.10"` yoki `"1.11"` matnini yuboring. Maydonni `PATCH /products/{id}` orqali yangilash mumkin; eski mahsulotlarda javob qiymati `null` bo‘ladi.
+
+## Mijoz ma'lumotlarini tuzatish
+
+`PATCH /customers/{mijoz_id}` mijozning `name`, `phoneNumber`, `addPhoneNumber`, `address`, `lat` va `long` maydonlarini tuzatadi. Koordinatalar doim birga yuboriladi; qo'shimcha telefon yoki manzilni `null` bilan tozalash mumkin. `assignedTo` maydoniga mavjud sotuvchi/yig'uvchi ID sini faqat `org_admin` biriktiradi yoki `null` bilan olib tashlaydi. `GET /customers?assignedTo=<userId>` biriktirilgan mijozlarni topadi. Masalan: `{"phoneNumber":"+998901234567","address":"Toshkent, Yunusobod"}`. Haqiqiy o'zgarishlar `customer.updated` audit yozuvida har bir o'zgargan maydonning oldingi va yangi qiymati bilan saqlanadi. Bir xil qiymatni yuborish yangi audit yaratmaydi (`audit: null`).
+
+Savdo narxi va muddati faqat `org_admin` tomonidan alohida `PATCH /customers/{mijoz_id}/terms` orqali, sabab bilan tuzatiladi: `{"totalPrice":3200000,"termMonths":12,"reason":"Shartnomadagi narx xatosi"}`. Yangi narx jami to'langan summadan va mahsulotning eng past sotilish narxidan kam bo'lmasligi kerak; qoldiq `totalPrice - totalPaid` bo'ladi. `customer.terms_updated` auditida eski/yangi narx, muddat va qoldiq saqlanadi. Ikkala endpointda mijoz yangilanishi va audit ketma-ket yoziladi; xatoda mijoz o‘zgarishi qaytariladi. Eski mijozlarning `address` va `assignedTo` maydonlari javobda `null` qaytadi.
+
+## Aloqa va to'lov va'dalari
+
+`POST /customers/{mijoz_id}/contacts` aloqa qaydini yaratadi. `outcome` `reached` (gaplashildi) yoki `no_answer` (javob bermadi) bo'ladi; `note` va `nextContactDate` (`YYYY-MM-DD`) ixtiyoriy. Masalan: `{"outcome":"no_answer","note":"Telefon ko'tarmadi","nextContactDate":"2026-10-22"}`. To'lov va'dasi uchun `outcome: "reached"`, `promisedDate` va musbat butun so'mdagi `promisedAmount` birga yuboriladi: `{"outcome":"reached","promisedDate":"2026-10-25","promisedAmount":200000,"nextContactDate":"2026-10-26"}`. Va'da summasi joriy qoldiqdan oshmaydi; oldingi va'da `pending` bo'lsa yangi va'da qabul qilinmaydi. Aloqa vaqti va xodim server tomonidan yoziladi, tarixdagi qaydlar o'zgartirilmaydi.
+
+`GET /customers/{mijoz_id}/contacts?page=1&limit=20` aloqa tarixini beradi. Va'da holati har safar haqiqiy to'lovlardan hisoblanadi: va'da qaydidan keyin va'da sanasining Toshkent kuni oxirigacha olingan faol `installment` to'lovlari `promisedAmount`ga yetsa `fulfilled`, muddat o'tib yetmasa `broken`, aks holda `pending`. Bekor qilingan yoki muddatdan keyingi to'lovlar eski va'dani bajarmaydi. `paidTowardPromise` hisobga olingan summani ko'rsatadi.
+
+`GET /contacts/follow-ups?through=2026-10-22` sanasigacha bajarilishi kerak bo'lgan aloqalarni ko'rsatadi; sana berilmasa bugun olinadi. Har mijozning eng oxirgi aloqa qaydidagi `nextContactDate` ishlatiladi, yangi aloqa eski vazifani yopadi. `GET /contacts/broken-promises` muddati o'tgan bajarilmagan va'dalarni beradi. Ikkala ro'yxat `page`, `limit` va ixtiyoriy `assignedTo=<userId>` filtrini qabul qiladi; javobda mijozning ismi, telefoni, manzili va mas'ul xodim IDsi ham bor.
+
+## Undiruvchilarning ish ro'yxati
+
+`GET /collections/worklist?bucket=today_due&page=1&limit=20` bugun muddati kelgan, hali to'liq yopilmagan ulushli mijozlarni qaytaradi. `bucket` qiymatlari: `today_due`, `overdue_1_7`, `overdue_8_30`, `overdue_31_plus`, `never_paid`. Oxirgisi muddati kelgan, ammo boshlang'ich to'lovdan keyin hech narsa to'lamagan mijozlar bo'lib, boshqa ro'yxatlar bilan kesishishi mumkin. `dueDate` eng eski yopilmagan oylik ulush sanasi, `daysOverdue` o'tgan kunlar soni, `dueAmount` bugungacha hisoblangan to'lanmagan summa. Muddat savdo sanasidan boshlab har oy hisoblanadi; oy oxiridagi sana keyingi oyning oxirgi kuniga moslanadi. Oldindan to'langan summa eng eski ulushlarni yopadi, penya qo'shilmaydi.
+
+`yiguvchi` faqat `assignedTo` orqali o'ziga biriktirilgan mijozlarni ko'radi. `org_admin` barcha mijozlarni ko'radi yoki `assignedTo=<userId>` bilan filtrlaydi. Ro'yxat joriy Toshkent sanasiga hisoblanadi; tarixiy balans suratlari saqlanmagani uchun tarixiy `asOf` filtri yo'q. Mijozga mas'ul xodimni `PATCH /customers/{mijoz_id}` orqali `org_admin` biriktiradi.
+
+## Audit va noto'g'ri to'lovni bekor qilish
+
+Yangi mijoz va to'lovlar yaratilganda `audit_logs` collectionga kim, qachon, qaysi yozuvni yaratgani yoziladi. To'lovni bekor qilish ham auditga oldingi va keyingi to'lov holati hamda balans bilan yoziladi. Audit, balans va to‘lov yozuvi ketma-ket saqlanadi; xatoda qo‘lda rollback bajariladi. Eski amallar uchun tarix avtomatik tiklanmaydi.
+
+Faqat `org_admin` `POST /customers/{mijoz_id}/payments/{paymentId}/void` so'roviga `{"reason":"Kassa qaydida xato"}` yuborib to'lovni bekor qiladi. Sabab 1–500 belgidan iborat bo'lishi kerak. To'lov o'chirilmaydi: `status: "voided"`, `voidedAt`, `voidedBy` va `voidReason` bilan tarixda qoladi. Balansdan ushbu summa ayriladi va qarzga qaytariladi; boshlang'ich to'lov bekor qilinsa `downPayment` ham kamayadi. Bir to'lovni qayta bekor qilish `409` qaytaradi. Eski, bekor qilinmagan to'lovlar javobida `status: "active"` bo'ladi. To'lov bo'yicha mijoz qidirish filtrlari bekor qilingan to'lovlarni hisobga olmaydi.
+
+`GET /customers/{mijoz_id}/audit?page=1&limit=20` faqat `org_admin`ga mijozning audit tarixini yangi yozuvdan boshlab qaytaradi. Har bir yozuvda `action`, `entityType`, `entityId`, `actorId`, `actorRole`, `createdAt`, `reason`, `before` va `after` bor. Barcha endpointlar `/docs` da ham hujjatlashtirilgan.
+
+## Hisobotlar va CSV eksport
+
+Hisobotlarni faqat `org_admin` Bearer token bilan oladi. `from` va `to` sanalari `YYYY-MM-DD` formatida, Toshkent vaqti bo'yicha ikkala cheti ham kiritilgan oralig'ini bildiradi. Berilmasa bugungi kun olinadi. Eng uzun oralig' 3660 kun. `format=csv` qo'shilsa UTF-8 CSV fayl yuklanadi; odatiy javob JSON. CSVda formulaga o'xshash nomlar xavfsiz matn ko'rinishida chiqariladi.
+
+- `GET /reports/revenue?from=2026-10-01&to=2026-10-31&groupBy=day` - tushum va to'lovlar soni kunlar kesimida. `groupBy=month` oylar kesimini beradi. Tushum haqiqiy `paidAt` sanasi bo'yicha olinadi; bekor qilingan to'lovlar hisoblanmaydi. JSONda `rows` va `total` qaytadi.
+- `GET /reports/sales?from=2026-10-01&to=2026-10-31&groupBy=region` - hududlar bo'yicha savdo soni va summasi. `groupBy=staff` sotuvni mijozni yaratgan xodim bo'yicha guruhlaydi. Savdo sanasi mijozning `createdAt` maydoni, summa `totalPrice`; keyingi to'lovlar savdo summasini o'zgartirmaydi.
+- `GET /reports/debt` - joriy umumiy qarz (`totalDebt`), muddati o'tgan oyliklarning qoplanmagan qismi (`overdueDebt`) va tegishli mijozlar soni. Tarixiy `asOf` qabul qilinmaydi, chunki o'tmishdagi balans suratlari saqlanmagan. Eski yoki nomuvofiq yozuvlar `unclassifiedDebt` va `unclassifiedCustomers`da ko'rsatiladi.
+- `GET /reports/monthly-underpaid?month=2026-10&page=1&limit=20` - shu oy rejasi hali qoplanmagan mijozlar. `paidAmount` shu oyga taqsimlangan summa, `shortfall` qolgan qism. `forMonth` ko'rsatilgan to'lov o'sha va keyingi oylarni, ko'rsatilmagan to'lov eng eski ochiq oyni qoplaydi. Bekor qilingan to'lov hisoblanmaydi. `format=csv` faqat so'ralgan sahifani chiqaradi. Hech qanday penya qo'shilmaydi.
+
+Kechikkan qarz hisoblash qoidasi: `totalPrice - downPayment` `termMonths` oyga teng taqsimlanadi; birinchi ulush savdo sanasidan bir oy keyin to'lanishi kerak deb olinadi. Oy oxiridagi savdolar uchun keyingi oyning oxirgi kuni olinadi. `forMonth` bilan yozilgan to'lov tanlangan oydan boshlab, qolgan to'lov eng eski ochiq oydan boshlab taqsimlanadi; ortiqchasi keyingi oyga o'tadi. Bu mavjud shartnoma ma'lumotlaridan hisoblangan ko'rsatkich; alohida kelishilgan to'lov jadvali bazada saqlanmaydi. Har bir endpointning CSV shakli uchun shu URLga `&format=csv` (`/reports/debt?format=csv`) qo'shing.
+
+## Takroriy to'lovdan himoya
+
+Mobil ilova `POST /customers/{mijoz_id}/payments` ga har bir **yangi** to'lov uchun yangi `Idempotency-Key` header yuboradi (masalan, UUID). Tarmoq xatosi sabab qayta urinishda aynan shu kalitni, mijoz ID sini va bir xil JSON mazmunini yuboradi. Kalit 8–128 belgili bo'lishi, faqat harf, raqam, `.`, `_`, `-`, `:` ishlatishi kerak. Header ixtiyoriy bo'lib, eski ilovalar ishlashda davom etadi; himoya faqat kalit yuborilgan so'rovlarga tatbiq etiladi.
+
+Bir xodim bir xil kalit va so'rovni qayta yuborsa server avvalgi `201` javobni qaytaradi (`Idempotency-Replayed: true` header) va yangi to'lov, audit yoki balans o'zgarishi yaratmaydi. Xuddi shu xodim kalitni boshqa mijoz yoki boshqa JSON mazmuni uchun ishlatsa `409` qaytadi. Kalit xodim ID si bo'yicha ajratiladi va vaqt o'tishi bilan qayta ishlatilmaydi. Takroriy javob birinchi urinishdagi balans suratini qaytaradi; joriy balans uchun `GET /customers/{mijoz_id}` chaqiring. Server `payment_requests` collectionda kalit, so'rovning maxfiy kalit bilan hisoblangan xeshi va birinchi javobni saqlaydi; to'liq karta raqami saqlanmaydi. Yozuv to‘lov, balans va audit bilan ketma-ket saqlanadi.
+
+### Standalone MongoDB va rollback
+
+API yozuvlari xatoda kompensatsion amallar bilan qaytariladi. Bu MongoDB tranzaksiyasi bilan bir xil kafolat bermaydi: process to‘xtashi, tarmoqdagi noaniq natija yoki parallel so‘rov paytida yozuvlar orasida nomuvofiqlik qolishi mumkin. Ishlab chiqarishda logdagi `Rollback xatoligi` ni kuzating va mijoz balansi, `payments`, `daily_plans`, `audit_logs` hamda `payment_requests` yozuvlarini tekshiring.

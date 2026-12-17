@@ -1,11 +1,11 @@
+const { isAdmin, hasRole, hasAnyRole } = require('../../constants/roles');
 const { ObjectId } = require('mongodb');
 const { publicRegion } = require('./regions.presenter');
 
-const REGION_CREATORS = new Set(['super_admin', 'sotuvchi']);
 
 function registerRegionRoutes(app, { regions, customers, dailyPlans, authenticate, logger, now }) {
   app.post('/regions', authenticate, async (req, res) => {
-    if (!REGION_CREATORS.has(res.locals.currentUser.role)) {
+    if (!hasAnyRole(res.locals.currentUser, ['org_admin', 'sotuvchi'])) {
       return res.status(403).json({ message: 'Bu amal uchun ruxsat yo‘q.' });
     }
 
@@ -67,8 +67,8 @@ function registerRegionRoutes(app, { regions, customers, dailyPlans, authenticat
   function requireRegionEditor(_req, res, next) {
     const currentUser = res.locals.currentUser;
     const region = res.locals.region;
-    if (currentUser.role !== 'super_admin' &&
-        (currentUser.role !== 'sotuvchi' || !region.createdBy.equals(currentUser._id))) {
+    if (!isAdmin(currentUser) &&
+        (!hasRole(currentUser, 'sotuvchi') || !region.createdBy.equals(currentUser._id))) {
       return res.status(403).json({ message: 'Bu hududni o‘zgartirishga ruxsat yo‘q.' });
     }
     return next();
@@ -105,7 +105,7 @@ function registerRegionRoutes(app, { regions, customers, dailyPlans, authenticat
       changes.updatedAt = new Date(now());
       changes.updatedBy = res.locals.currentUser._id;
       const filter = { _id: res.locals.region._id };
-      if (res.locals.currentUser.role === 'sotuvchi') filter.createdBy = res.locals.currentUser._id;
+      if (hasRole(res.locals.currentUser, 'sotuvchi')) filter.createdBy = res.locals.currentUser._id;
       const updated = await regions.findOneAndUpdate(
         filter,
         { $set: changes },
@@ -129,7 +129,7 @@ function registerRegionRoutes(app, { regions, customers, dailyPlans, authenticat
         return res.status(409).json({ message: 'Bu hududga kunlik rejalar biriktirilgan.' });
       }
       const filter = { _id: res.locals.region._id };
-      if (res.locals.currentUser.role === 'sotuvchi') filter.createdBy = res.locals.currentUser._id;
+      if (hasRole(res.locals.currentUser, 'sotuvchi')) filter.createdBy = res.locals.currentUser._id;
       const result = await regions.deleteOne(filter);
       if (!result.deletedCount) return res.status(404).json({ message: 'Hudud topilmadi.' });
       return res.sendStatus(204);

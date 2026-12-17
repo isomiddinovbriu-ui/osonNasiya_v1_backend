@@ -1,5 +1,7 @@
 const express = require('express');
 const { createAuthMiddleware } = require('./middleware/auth.middleware');
+const { scopedCollection } = require('./middleware/organization-scope');
+const { registerOrganizationRoutes } = require('./modules/organizations/organizations.api');
 const { registerAuthRoutes } = require('./modules/auth/auth.api');
 const { registerUserRoutes } = require('./modules/users/users.api');
 const { registerRegionRoutes } = require('./modules/regions/regions.api');
@@ -38,7 +40,8 @@ const docsHtml = `<!doctype html>
 </body>
 </html>`;
 
-function createApp({ users, loginRequests, refreshSessions, regions, customers, contacts, payments, paymentApps, paymentRequests, paymentVoidRequests, paymentEditNotifications, dailyPlans, auditLogs, counters, productCategories, products, imageStorage, jwtSecret, logger = console, now = Date.now }) {
+function createApp({ organizations, users, loginRequests, refreshSessions, regions, customers, contacts, payments, paymentApps, paymentRequests, paymentVoidRequests, paymentEditNotifications, dailyPlans, auditLogs, counters, productCategories, products, imageStorage, jwtSecret, logger = console, now = Date.now }) {
+  if (!organizations) throw new Error('organizations collection kerak.');
   if (!users || !loginRequests || !refreshSessions || !regions || !customers || !payments || !paymentApps || !paymentRequests || !auditLogs || !jwtSecret) throw new Error('users, loginRequests, refreshSessions, regions, customers, payments, paymentApps, paymentRequests, auditLogs va jwtSecret kerak.');
 
   const app = express();
@@ -61,16 +64,23 @@ function createApp({ users, loginRequests, refreshSessions, regions, customers, 
   app.get('/openapi.json', (_req, res) => res.json(openapi));
   app.get('/docs', (_req, res) => res.type('html').send(docsHtml));
 
-  const { authenticate, requireSuperAdmin } = createAuthMiddleware({ users, refreshSessions, jwtSecret, logger, now });
-  registerAuthRoutes(app, { users, loginRequests, refreshSessions, jwtSecret, authenticate, logger, now });
-  registerUserRoutes(app, { users, customers, authenticate, requireSuperAdmin, imageStorage, logger, now });
+  const { authenticate, requireSuperAdmin, requireOrgAdmin } = createAuthMiddleware({ users, organizations, refreshSessions, jwtSecret, logger, now });
+  registerAuthRoutes(app, { users, organizations, loginRequests, refreshSessions, jwtSecret, authenticate, logger, now });
+  registerOrganizationRoutes(app, { users, organizations, refreshSessions, authenticate, requireSuperAdmin, logger, now });
+  // Authentication and organization management use global identity repositories.
+  // Every business repository is scoped by the authenticated organization.
+  [users, regions, customers, contacts, payments, paymentRequests, paymentVoidRequests,
+    paymentEditNotifications, dailyPlans, auditLogs, productCategories, products] =
+    [users, regions, customers, contacts, payments, paymentRequests, paymentVoidRequests,
+      paymentEditNotifications, dailyPlans, auditLogs, productCategories, products].map(scopedCollection);
+  registerUserRoutes(app, { users, customers, authenticate, requireOrgAdmin, imageStorage, logger, now });
   registerRegionRoutes(app, { regions, customers, dailyPlans, authenticate, logger, now });
   registerCustomerRoutes(app, { authenticate, users, customers, payments, paymentApps, paymentRequests, paymentVoidRequests, paymentEditNotifications, dailyPlans, auditLogs, counters, regions, productCategories, products, jwtSecret, logger, now });
   if (contacts) registerContactRoutes(app, { authenticate, customers, contacts, payments, logger, now });
   registerWorklistRoutes(app, { authenticate, customers, logger, now });
   if (dailyPlans) registerDailyPlanRoutes(app, { authenticate, dailyPlans, regions, customers, logger, now });
   registerPaymentRoutes(app, { authenticate, paymentApps, logger });
-  if (paymentEditNotifications) registerPaymentEditNotificationRoutes(app, { authenticate, requireSuperAdmin, paymentEditNotifications, logger, now });
+  if (paymentEditNotifications) registerPaymentEditNotificationRoutes(app, { authenticate, requireSuperAdmin: requireOrgAdmin, paymentEditNotifications, logger, now });
   registerMonthlyPaymentNotificationRoutes(app, { authenticate, customers, payments, logger, now });
   if (paymentVoidRequests && dailyPlans) registerVoidRequestRoutes(app, { authenticate, paymentVoidRequests, payments, dailyPlans, logger, now });
   registerReportRoutes(app, { authenticate, customers, payments, regions, users, logger, now });
@@ -100,7 +110,7 @@ function createApp({ users, loginRequests, refreshSessions, regions, customers, 
       return res.status(400).json({ message: 'So‘rov formati noto‘g‘ri.' });
     }
     logger.error('So‘rov xatosi:', error);
-    return res.status(500).json({ message: 'Serverda xatolik yuz berdi.' });
+    return res.status(error.status || 500).json({ message: error.status ? error.message : 'Serverda xatolik yuz berdi.' });
   });
 
   return app;
