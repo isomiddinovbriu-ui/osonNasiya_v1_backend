@@ -52,7 +52,7 @@ function createApp({ organizations, users, loginRequests, refreshSessions, regio
       res.set('Access-Control-Allow-Origin', origin);
       res.set('Vary', 'Origin');
       res.set('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
-      res.set('Access-Control-Allow-Headers', 'Content-Type, Authorization, Idempotency-Key');
+      res.set('Access-Control-Allow-Headers', 'Content-Type, Authorization, Idempotency-Key, X-Organization-Id');
       res.set('Access-Control-Allow-Credentials', 'true');
     }
     if (req.method === 'OPTIONS') return res.sendStatus(204);

@@ -10,7 +10,7 @@ Express, CommonJS, MongoDB va MinIO asosidagi tashkilotlar uchun nasiya savdo AP
 
 Tashkilotga tegishli collectionlar autentifikatsiyadan olingan `organizationId` bilan cheklanadi. ID, qidiruv, hisobot, agregatsiya va bog'langan yozuvlar ham shu doirada ishlaydi. Mijoz va mahsulot raqamlari umumiy counter orqali butun tizimda yagona; to'lov ilovalari katalogi umumiy xizmat ma'lumoti.
 
-Super admin biznes endpointlari orqali tashkilot ma'lumotlarini boshqarmaydi; u `/organizations` orqali tashkilotlarni boshqaradi.
+Super admin barcha GET endpointlari orqali barcha tashkilotlarning biznes ma'lumotlarini o'qiydi. Bitta tashkilotni tanlash uchun `X-Organization-Id: <organizationId>` headerini yuboradi; header berilmasa umumiy ma'lumotlar qaytadi. Bu imkoniyat bloklangan tashkilot ma'lumotlarini ko'rish uchun ham ishlaydi. Biznes ma'lumotlarini yaratish, tahrirlash va o'chirish vakolatlari o'zgarmagan; tashkilotlarni `/organizations` orqali boshqaradi. Oddiy xodimlar va boshliqlar o'z tashkiloti doirasida qoladi.
 
 ## Ishga tushirish va eski bazani tozalash
 

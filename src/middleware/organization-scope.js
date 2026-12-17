@@ -2,7 +2,7 @@ const { AsyncLocalStorage } = require('node:async_hooks');
 
 const organizationContext = new AsyncLocalStorage();
 
-// Business repositories fail closed outside an authenticated organization request.
+// Business repositories fail closed; only authenticated super-admin reads may span organizations.
 function scopedCollection(collection) {
   if (!collection) return collection;
   const organizationId = () => {
@@ -10,10 +10,20 @@ function scopedCollection(collection) {
     if (!id) throw Object.assign(new Error('Tashkilot konteksti talab qilinadi.'), { status: 403 });
     return id;
   };
-  const filter = (query = {}) => ({ $and: [query, { organizationId: organizationId() }] });
-  const document = (value) => ({ ...value, organizationId: organizationId() });
+  function filter(query = {}) {
+    const context = organizationContext.getStore();
+    if (context?.globalRead && !context.organizationId) return query;
+    return { $and: [query, { organizationId: organizationId() }] };
+  }
+  function writableOrganizationId() {
+    if (organizationContext.getStore()?.globalRead) throw Object.assign(new Error('Super admin uchun faqat o‘qishga ruxsat berilgan.'), { status: 403 });
+    return organizationId();
+  }
+  const document = (value) => ({ ...value, organizationId: writableOrganizationId() });
   function pipeline(stages) {
-    return [{ $match: { organizationId: organizationId() } }, ...stages.map((stage) => {
+    const context = organizationContext.getStore();
+    const match = context?.globalRead && !context.organizationId ? [] : [{ $match: { organizationId: organizationId() } }];
+    return [...match, ...stages.map((stage) => {
       if (stage.$lookup) return { $lookup: { ...stage.$lookup, pipeline: pipeline(stage.$lookup.pipeline || []) } };
       if (stage.$facet) return { $facet: Object.fromEntries(Object.entries(stage.$facet).map(([key, value]) =>
         [key, value.map((entry) => entry.$lookup ? { $lookup: { ...entry.$lookup, pipeline: pipeline(entry.$lookup.pipeline || []) } } : entry)])) };
@@ -21,12 +31,18 @@ function scopedCollection(collection) {
       return stage;
     })];
   }
-  const reads = new Set(['find', 'findOne', 'countDocuments', 'deleteOne', 'deleteMany', 'findOneAndDelete']);
+  const reads = new Set(['find', 'findOne', 'countDocuments']);
+  const deletes = new Set(['deleteOne', 'deleteMany', 'findOneAndDelete']);
   const updates = new Set(['updateOne', 'updateMany', 'findOneAndUpdate']);
   return new Proxy(collection, {
     get(target, key) {
       if (reads.has(key)) return (query, ...args) => target[key](filter(query), ...args);
+      if (deletes.has(key)) return (query, ...args) => {
+        writableOrganizationId();
+        return target[key](filter(query), ...args);
+      };
       if (updates.has(key)) return (query, update, ...args) => {
+        writableOrganizationId();
         if (Array.isArray(update)) throw new Error('Update pipeline ruxsat etilmagan.');
         for (const [operator, fields] of Object.entries(update)) {
           if (!operator.startsWith('$') || Object.entries(fields).some(([field, value]) =>

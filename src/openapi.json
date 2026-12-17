@@ -3,7 +3,7 @@
   "info": {
     "title": "OsonNasiya API",
     "version": "0.1.0",
-    "description": "Mobil ilova API: autentifikatsiya, xodimlar, hududlar, mijozlar va to'lovlar."
+    "description": "Mobil ilova API: autentifikatsiya, xodimlar, hududlar, mijozlar va to'lovlar. Super admin barcha GET endpointlarini o'qiydi. X-Organization-Id headeri berilmasa barcha tashkilotlar, berilsa faqat tanlangan tashkilot ma'lumotlari qaytadi. Boshliq va xodimlar faqat o'z tashkilotini ko'radi. Biznes yozish ruxsatlari o'zgarmaydi."
   },
   "servers": [{ "url": "/", "description": "Joriy server" }],
   "tags": [
@@ -22,174 +22,180 @@
   ],
   "paths": {
       "/organizations": {
-        "post": {
-          "tags": [
-            "Organizations"
-          ],
-          "summary": "Tashkilot va yagona boshliqni yaratish (super_admin)",
-          "security": [
-            {
-              "bearerAuth": []
+      "post": {
+        "tags": [
+          "Organizations"
+        ],
+        "summary": "Tashkilot va yagona boshliqni yaratish (super_admin)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateOrganizationRequest"
+              }
             }
-          ],
-          "requestBody": {
-            "required": true,
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Muvaffaqiyatli",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CreateOrganizationRequest"
+                  "$ref": "#/components/schemas/OrganizationResponse"
                 }
               }
             }
           },
-          "responses": {
-            "201": {
-              "description": "Muvaffaqiyatli",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/OrganizationResponse"
-                  }
-                }
-              }
-            },
-            "400": {
-              "$ref": "#/components/responses/BadRequest"
-            },
-            "401": {
-              "$ref": "#/components/responses/Unauthorized"
-            },
-            "403": {
-              "$ref": "#/components/responses/Forbidden"
-            },
-            "409": {
-              "$ref": "#/components/responses/Conflict"
-            }
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
           }
-        },
-        "get": {
-          "tags": [
-            "Organizations"
-          ],
-          "summary": "Tashkilotlar ro'yxati (super_admin)",
-          "security": [
-            {
-              "bearerAuth": []
+        }
+      },
+      "get": {
+        "tags": [
+          "Organizations"
+        ],
+        "summary": "Tashkilotlar ro'yxati (super_admin)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
             }
-          ],
-          "parameters": [
-            {
-              "name": "page",
-              "in": "query",
-              "schema": {
-                "type": "integer",
-                "minimum": 1,
-                "default": 1
-              }
-            },
-            {
-              "name": "limit",
-              "in": "query",
-              "schema": {
-                "type": "integer",
-                "minimum": 1,
-                "default": 20
-              }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 20
             }
-          ],
-          "responses": {
-            "200": {
-              "description": "Muvaffaqiyatli",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "type": "object",
-                    "properties": {
-                      "organizations": {
-                        "type": "array",
-                        "items": {
-                          "$ref": "#/components/schemas/Organization"
-                        }
-                      },
-                      "total": {
-                        "type": "integer"
-                      },
-                      "page": {
-                        "type": "integer"
-                      },
-                      "limit": {
-                        "type": "integer"
+          },
+          {
+            "$ref": "#/components/parameters/SuperAdminOrganization"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Muvaffaqiyatli",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "organizations": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Organization"
                       }
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "page": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
                     }
                   }
                 }
               }
-            },
-            "400": {
-              "$ref": "#/components/responses/BadRequest"
-            },
-            "401": {
-              "$ref": "#/components/responses/Unauthorized"
-            },
-            "403": {
-              "$ref": "#/components/responses/Forbidden"
-            },
-            "409": {
-              "$ref": "#/components/responses/Conflict"
             }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
           }
         }
-      },
+      }
+    },
       "/organizations/{id}": {
-        "get": {
-          "tags": [
-            "Organizations"
-          ],
-          "summary": "Tashkilot va boshliq (super_admin)",
-          "security": [
-            {
-              "bearerAuth": []
+      "get": {
+        "tags": [
+          "Organizations"
+        ],
+        "summary": "Tashkilot va boshliq (super_admin)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
             }
-          ],
-          "parameters": [
-            {
-              "name": "id",
-              "in": "path",
-              "required": true,
-              "schema": {
-                "type": "string"
-              }
-            }
-          ],
-          "responses": {
-            "200": {
-              "description": "Muvaffaqiyatli",
-              "content": {
-                "application/json": {
-                  "schema": {
-                    "$ref": "#/components/schemas/OrganizationResponse"
-                  }
+          },
+          {
+            "$ref": "#/components/parameters/SuperAdminOrganization"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Muvaffaqiyatli",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationResponse"
                 }
               }
-            },
-            "400": {
-              "$ref": "#/components/responses/BadRequest"
-            },
-            "401": {
-              "$ref": "#/components/responses/Unauthorized"
-            },
-            "403": {
-              "$ref": "#/components/responses/Forbidden"
-            },
-            "409": {
-              "$ref": "#/components/responses/Conflict"
-            },
-            "404": {
-              "description": "Topilmadi"
             }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "404": {
+            "description": "Topilmadi"
           }
         }
-      },
+      }
+    },
       "/organizations/{id}/status": {
         "patch": {
           "tags": [
@@ -350,59 +356,612 @@
       },
     "/notifications/monthly-payments": {
       "get": {
-        "tags": ["Notifications"],
+        "tags": [
+          "Notifications"
+        ],
         "summary": "Oylik to'lov bildirishnomalari",
         "description": "Toshkent vaqti bilan oy boshlangach shu oy ulushi bor mijozlar ko'rinadi. Holat amaldagi to'lovlardan har so'rovda qayta hisoblanadi: due (to'lanmagan), partial (qisman), paid (to'liq). Bekor qilingan to'lovlar hisobga olinmaydi. org_admin barcha mijozlarni, yiguvchi va sotuvchi faqat o'ziga biriktirilganlarni ko'radi. Bu in-app API; push xabari yubormaydi.",
-        "security": [{ "bearerAuth": [] }],
-        "parameters": [
-          { "name": "month", "in": "query", "description": "YYYY-MM; berilmasa joriy Toshkent oyi. Kelajakdagi oy qabul qilinmaydi.", "schema": { "type": "string" } },
-          { "name": "status", "in": "query", "schema": { "type": "string", "enum": ["due", "partial", "paid", "all"], "default": "all" } },
-          { "name": "assignedTo", "in": "query", "description": "org_admin uchun mas'ul xodim IDsi", "schema": { "type": "string" } },
-          { "name": "page", "in": "query", "schema": { "type": "integer", "minimum": 1, "default": 1 } },
-          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 } }
+        "security": [
+          {
+            "bearerAuth": []
+          }
         ],
-        "responses": { "200": { "description": "Joriy hisoblangan bildirishnomalar", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/MonthlyPaymentNotifications" } } } }, "400": { "$ref": "#/components/responses/BadRequest" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" } }
+        "parameters": [
+          {
+            "name": "month",
+            "in": "query",
+            "description": "YYYY-MM; berilmasa joriy Toshkent oyi. Kelajakdagi oy qabul qilinmaydi.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "due",
+                "partial",
+                "paid",
+                "all"
+              ],
+              "default": "all"
+            }
+          },
+          {
+            "name": "assignedTo",
+            "in": "query",
+            "description": "org_admin uchun mas'ul xodim IDsi",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "$ref": "#/components/parameters/SuperAdminOrganization"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Joriy hisoblangan bildirishnomalar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonthlyPaymentNotifications"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
       }
     },
     "/notifications/monthly-payments/search": {
       "get": {
-        "tags": ["Notifications"],
+        "tags": [
+          "Notifications"
+        ],
         "summary": "Oylik bildirishnomalarni mijoz bo'yicha qidirish",
         "description": "q mijoz IDsi, ismi yoki telefonining bir qismi bilan qidiradi. month, status, assignedTo, page va limit filtrlari ro'yxat API si bilan bir xil.",
-        "security": [{ "bearerAuth": [] }],
-        "parameters": [
-          { "name": "q", "in": "query", "required": true, "schema": { "type": "string", "minLength": 1, "maxLength": 100 } },
-          { "name": "month", "in": "query", "schema": { "type": "string" } },
-          { "name": "status", "in": "query", "schema": { "type": "string", "enum": ["due", "partial", "paid", "all"] } },
-          { "name": "assignedTo", "in": "query", "schema": { "type": "string" } },
-          { "name": "page", "in": "query", "schema": { "type": "integer", "minimum": 1 } },
-          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100 } }
+        "security": [
+          {
+            "bearerAuth": []
+          }
         ],
-        "responses": { "200": { "description": "Qidiruv natijasi", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/MonthlyPaymentNotifications" } } } }, "400": { "$ref": "#/components/responses/BadRequest" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" } }
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "due",
+                "partial",
+                "paid",
+                "all"
+              ]
+            }
+          },
+          {
+            "name": "assignedTo",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "$ref": "#/components/parameters/SuperAdminOrganization"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Qidiruv natijasi",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonthlyPaymentNotifications"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
       }
     },
     "/product-categories": {
-      "post": { "tags": ["Catalog"], "summary": "Guruh yoki bo'lim yaratish (product_creator yoki org_admin)", "security": [{ "bearerAuth": [] }], "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateCategoryRequest" } } } }, "responses": { "201": { "description": "Yaratildi", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CategoryResponse" } } } }, "400": { "$ref": "#/components/responses/BadRequest" }, "403": { "$ref": "#/components/responses/Forbidden" }, "409": { "$ref": "#/components/responses/Conflict" } } },
-      "get": { "tags": ["Catalog"], "summary": "Guruh va bo'limlar ro'yxati", "description": "parentId=null asosiy guruhlarni, parentId=<id> uning bo'limlarini beradi. search nom bo'yicha qidiradi (harf katta-kichikligiga sezgir emas) va parentId bilan birga ishlaydi. Natijalar createdAt bo'yicha eng yangisidan boshlab tartiblanadi.", "security": [{ "bearerAuth": [] }], "parameters": [{ "name": "parentId", "in": "query", "schema": { "type": "string" } }, { "name": "search", "in": "query", "schema": { "type": "string", "minLength": 1, "maxLength": 100 } }], "responses": { "200": { "description": "Ro'yxat", "content": { "application/json": { "schema": { "type": "object", "properties": { "categories": { "type": "array", "items": { "$ref": "#/components/schemas/Category" } } } } } } }, "400": { "$ref": "#/components/responses/BadRequest" } } }
+      "post": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "Guruh yoki bo'lim yaratish (product_creator yoki org_admin)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCategoryRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Yaratildi",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoryResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "Guruh va bo'limlar ro'yxati",
+        "description": "parentId=null asosiy guruhlarni, parentId=<id> uning bo'limlarini beradi. search nom bo'yicha qidiradi (harf katta-kichikligiga sezgir emas) va parentId bilan birga ishlaydi. Natijalar createdAt bo'yicha eng yangisidan boshlab tartiblanadi.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "parentId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "$ref": "#/components/parameters/SuperAdminOrganization"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ro'yxat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "categories": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Category"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          }
+        }
+      }
     },
     "/product-categories/{id}": {
-      "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
-      "get": { "tags": ["Catalog"], "summary": "Guruh yoki bo'limni olish", "security": [{ "bearerAuth": [] }], "responses": { "200": { "description": "Kategoriya", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CategoryResponse" } } } } } },
-      "patch": { "tags": ["Catalog"], "summary": "Guruh yoki bo'lim nomini yangilash (product_creator yoki org_admin)", "security": [{ "bearerAuth": [] }], "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["name"], "properties": { "name": { "type": "string", "maxLength": 100 } } } } } }, "responses": { "200": { "description": "Yangilandi", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CategoryResponse" } } } } } },
-      "delete": { "tags": ["Catalog"], "summary": "Bo'sh guruh yoki bo'limni o'chirish (product_creator yoki org_admin)", "security": [{ "bearerAuth": [] }], "responses": { "204": { "description": "O'chirildi" }, "409": { "$ref": "#/components/responses/Conflict" } } }
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "Guruh yoki bo'limni olish",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Kategoriya",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoryResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SuperAdminOrganization"
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "Guruh yoki bo'lim nomini yangilash (product_creator yoki org_admin)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 100
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Yangilandi",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoryResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "Bo'sh guruh yoki bo'limni o'chirish (product_creator yoki org_admin)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "O'chirildi"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
+        }
+      }
     },
     "/products": {
-      "post": { "tags": ["Catalog"], "summary": "Bo'limga mahsulot yaratish (product_creator yoki org_admin)", "security": [{ "bearerAuth": [] }], "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateProductRequest" } } } }, "responses": { "201": { "description": "Yaratildi", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProductResponse" } } } } } },
-      "get": { "tags": ["Catalog"], "summary": "Mahsulotlar ro'yxati", "security": [{ "bearerAuth": [] }], "parameters": [{ "name": "categoryId", "in": "query", "schema": { "type": "string" } }], "responses": { "200": { "description": "Ro'yxat", "content": { "application/json": { "schema": { "type": "object", "properties": { "products": { "type": "array", "items": { "$ref": "#/components/schemas/Product" } } } } } } } } }
+      "post": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "Bo'limga mahsulot yaratish (product_creator yoki org_admin)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateProductRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Yaratildi",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "Mahsulotlar ro'yxati",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "categoryId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/SuperAdminOrganization"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ro'yxat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "products": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Product"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     },
     "/products/search": {
-      "get": { "tags": ["Catalog"], "summary": "Guruh, bo'lim yoki mahsulot bo'yicha qidirish", "description": "Mahsulot nomi, sarlavhasi yoki universalId, bo'lim nomi yoki guruh nomiga mos kelgan mahsulotlarni qaytaradi. Qidiruv harf katta-kichikligiga sezgir emas.", "security": [{ "bearerAuth": [] }], "parameters": [{ "name": "search", "in": "query", "required": true, "schema": { "type": "string", "minLength": 1, "maxLength": 100 } }], "responses": { "200": { "description": "Mos mahsulotlar", "content": { "application/json": { "schema": { "type": "object", "properties": { "products": { "type": "array", "items": { "$ref": "#/components/schemas/Product" } } } } } } }, "400": { "$ref": "#/components/responses/BadRequest" }, "401": { "$ref": "#/components/responses/Unauthorized" } } }
+      "get": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "Guruh, bo'lim yoki mahsulot bo'yicha qidirish",
+        "description": "Mahsulot nomi, sarlavhasi yoki universalId, bo'lim nomi yoki guruh nomiga mos kelgan mahsulotlarni qaytaradi. Qidiruv harf katta-kichikligiga sezgir emas.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "$ref": "#/components/parameters/SuperAdminOrganization"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Mos mahsulotlar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "products": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Product"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
     },
     "/products/{id}": {
-      "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
-      "get": { "tags": ["Catalog"], "summary": "Mahsulotni olish", "security": [{ "bearerAuth": [] }], "responses": { "200": { "description": "Mahsulot", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProductResponse" } } } } } },
-      "patch": { "tags": ["Catalog"], "summary": "Mahsulotni yangilash (product_creator yoki org_admin)", "security": [{ "bearerAuth": [] }], "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateProductRequest" } } } }, "responses": { "200": { "description": "Yangilandi", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ProductResponse" } } } } } },
-      "delete": { "tags": ["Catalog"], "summary": "Savdoga biriktirilmagan mahsulot va rasmlarini o'chirish (product_creator yoki org_admin)", "security": [{ "bearerAuth": [] }], "responses": { "204": { "description": "O'chirildi" }, "409": { "description": "Mahsulot mijoz savdosiga biriktirilgan" } } }
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "Mahsulotni olish",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Mahsulot",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductResponse"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SuperAdminOrganization"
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "Mahsulotni yangilash (product_creator yoki org_admin)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProductRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Yangilandi",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "Savdoga biriktirilmagan mahsulot va rasmlarini o'chirish (product_creator yoki org_admin)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "O'chirildi"
+          },
+          "409": {
+            "description": "Mahsulot mijoz savdosiga biriktirilgan"
+          }
+        }
+      }
     },
     "/products/{id}/images": {
       "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
@@ -456,6 +1015,11 @@
           {
             "bearerAuth": []
           }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SuperAdminOrganization"
+          }
         ]
       }
     },
@@ -473,55 +1037,131 @@
     },
     "/regions/{id}": {
       "parameters": [
-        { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
       ],
       "get": {
-        "tags": ["Regions"],
+        "tags": [
+          "Regions"
+        ],
         "summary": "Bitta hududni olish",
-        "security": [{ "bearerAuth": [] }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "Hudud ma'lumotlari",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RegionResponse" } } }
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegionResponse"
+                }
+              }
+            }
           },
-          "400": { "$ref": "#/components/responses/BadRequest" },
-          "401": { "$ref": "#/components/responses/Unauthorized" },
-          "404": { "$ref": "#/components/responses/RegionNotFound" }
-        }
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/RegionNotFound"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SuperAdminOrganization"
+          }
+        ]
       },
       "patch": {
-        "tags": ["Regions"],
+        "tags": [
+          "Regions"
+        ],
         "summary": "Hududni yangilash",
         "description": "Super-admin istalgan, sotuvchi o'zi yaratgan hududni yangilaydi.",
-        "security": [{ "bearerAuth": [] }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "requestBody": {
           "required": true,
-          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateRegionRequest" } } }
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateRegionRequest"
+              }
+            }
+          }
         },
         "responses": {
           "200": {
             "description": "Hudud yangilandi",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RegionResponse" } } }
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegionResponse"
+                }
+              }
+            }
           },
-          "400": { "$ref": "#/components/responses/BadRequest" },
-          "401": { "$ref": "#/components/responses/Unauthorized" },
-          "403": { "$ref": "#/components/responses/Forbidden" },
-          "404": { "$ref": "#/components/responses/RegionNotFound" },
-          "409": { "$ref": "#/components/responses/RegionConflict" }
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/RegionNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/RegionConflict"
+          }
         }
       },
       "delete": {
-        "tags": ["Regions"],
+        "tags": [
+          "Regions"
+        ],
         "summary": "Hududni o'chirish",
         "description": "Super-admin istalgan, sotuvchi o'zi yaratgan hududni o'chiradi.",
-        "security": [{ "bearerAuth": [] }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "responses": {
-          "204": { "description": "Hudud o'chirildi" },
-          "400": { "$ref": "#/components/responses/BadRequest" },
-          "401": { "$ref": "#/components/responses/Unauthorized" },
-          "403": { "$ref": "#/components/responses/Forbidden" },
-          "404": { "$ref": "#/components/responses/RegionNotFound" },
-          "409": { "$ref": "#/components/responses/RegionInUse" }
+          "204": {
+            "description": "Hudud o'chirildi"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/RegionNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/RegionInUse"
+          }
         }
       }
     },
@@ -600,112 +1240,278 @@
     },
     "/auth/me": {
       "get": {
-        "tags": ["Auth"],
+        "tags": [
+          "Auth"
+        ],
         "summary": "Joriy foydalanuvchi",
-        "security": [{ "bearerAuth": [] }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "responses": {
           "200": {
             "description": "Joriy foydalanuvchi ma'lumotlari",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/MeResponse" } } }
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeResponse"
+                }
+              }
+            }
           },
-          "401": { "$ref": "#/components/responses/Unauthorized" }
-        }
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SuperAdminOrganization"
+          }
+        ]
       }
     },
     "/users": {
       "post": {
-        "tags": ["Users"],
+        "tags": [
+          "Users"
+        ],
         "summary": "Yiguvchi, sotuvchi yoki product_creator yaratish",
-        "security": [{ "bearerAuth": [] }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "requestBody": {
           "required": true,
-          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateUserRequest" } } }
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateUserRequest"
+              }
+            }
+          }
         },
         "responses": {
           "201": {
             "description": "Xodim yaratildi",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/MeResponse" } } }
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeResponse"
+                }
+              }
+            }
           },
-          "400": { "$ref": "#/components/responses/BadRequest" },
-          "401": { "$ref": "#/components/responses/Unauthorized" },
-          "403": { "$ref": "#/components/responses/Forbidden" },
-          "409": { "$ref": "#/components/responses/Conflict" }
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
         }
       },
       "get": {
-        "tags": ["Users"],
+        "tags": [
+          "Users"
+        ],
         "summary": "Xodimlar ro'yxati",
         "description": "search berilsa xodim ismi yoki telefon raqami bo'yicha qisman qidiradi (harf katta-kichikligiga sezgir emas).",
-        "security": [{ "bearerAuth": [] }],
-        "parameters": [{ "name": "search", "in": "query", "schema": { "type": "string", "minLength": 1, "maxLength": 100 } }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "$ref": "#/components/parameters/SuperAdminOrganization"
+          }
+        ],
         "responses": {
           "200": {
             "description": "Xodimlar ro'yxati",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UsersResponse" } } }
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsersResponse"
+                }
+              }
+            }
           },
-          "401": { "$ref": "#/components/responses/Unauthorized" },
-          "403": { "$ref": "#/components/responses/Forbidden" },
-          "400": { "$ref": "#/components/responses/BadRequest" }
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          }
         }
       }
     },
     "/users/{id}": {
       "get": {
-        "tags": ["Users"],
+        "tags": [
+          "Users"
+        ],
         "summary": "Xodimni ID bo'yicha olish",
-        "security": [{ "bearerAuth": [] }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "parameters": [
-          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/SuperAdminOrganization"
+          }
         ],
         "responses": {
           "200": {
             "description": "Xodim ma'lumotlari",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/MeResponse" } } }
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeResponse"
+                }
+              }
+            }
           },
-          "400": { "$ref": "#/components/responses/BadRequest" },
-          "401": { "$ref": "#/components/responses/Unauthorized" },
-          "403": { "$ref": "#/components/responses/Forbidden" },
-          "404": { "$ref": "#/components/responses/NotFound" }
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
         }
       },
       "patch": {
-        "tags": ["Users"],
+        "tags": [
+          "Users"
+        ],
         "summary": "Xodim ma'lumotlarini yangilash",
-        "security": [{ "bearerAuth": [] }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "parameters": [
-          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
         ],
         "requestBody": {
           "required": true,
-          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateUserRequest" } } }
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateUserRequest"
+              }
+            }
+          }
         },
         "responses": {
           "200": {
             "description": "Xodim yangilandi",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/MeResponse" } } }
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeResponse"
+                }
+              }
+            }
           },
-          "400": { "$ref": "#/components/responses/BadRequest" },
-          "401": { "$ref": "#/components/responses/Unauthorized" },
-          "403": { "$ref": "#/components/responses/Forbidden" },
-          "404": { "$ref": "#/components/responses/NotFound" },
-          "409": { "$ref": "#/components/responses/Conflict" }
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
         }
       },
       "delete": {
-        "tags": ["Users"],
+        "tags": [
+          "Users"
+        ],
         "summary": "Xodimni o'chirish",
         "description": "Faqat org_admin. Xodimga mijoz biriktirilgan bo'lsa, avval ularni boshqa xodimga o'tkazish kerak. Xodim faol ro'yxatdan chiqariladi, uning tokenlari yaroqsiz bo'ladi va avatari o'chiriladi. Tarixiy savdo va audit yozuvlari uchun xodim ma'lumoti saqlanadi.",
-        "security": [{ "bearerAuth": [] }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "parameters": [
-          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
         ],
         "responses": {
-          "204": { "description": "Xodim o'chirildi" },
-          "400": { "$ref": "#/components/responses/BadRequest" },
-          "401": { "$ref": "#/components/responses/Unauthorized" },
-          "403": { "$ref": "#/components/responses/Forbidden" },
-          "404": { "$ref": "#/components/responses/NotFound" },
-          "409": { "$ref": "#/components/responses/Conflict" }
+          "204": {
+            "description": "Xodim o'chirildi"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
         }
       }
     },
@@ -753,6 +1559,9 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "$ref": "#/components/parameters/SuperAdminOrganization"
           }
         ],
         "responses": {
@@ -792,177 +1601,754 @@
     },
     "/regions": {
       "post": {
-        "tags": ["Regions"],
+        "tags": [
+          "Regions"
+        ],
         "summary": "Hudud yaratish",
         "description": "Faqat org_admin va sotuvchi yaratishi mumkin.",
-        "security": [{ "bearerAuth": [] }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "requestBody": {
           "required": true,
-          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateRegionRequest" } } }
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRegionRequest"
+              }
+            }
+          }
         },
         "responses": {
           "201": {
             "description": "Hudud yaratildi",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RegionResponse" } } }
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegionResponse"
+                }
+              }
+            }
           },
-          "400": { "$ref": "#/components/responses/BadRequest" },
-          "401": { "$ref": "#/components/responses/Unauthorized" },
-          "403": { "$ref": "#/components/responses/Forbidden" },
-          "409": { "$ref": "#/components/responses/RegionConflict" }
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/RegionConflict"
+          }
         }
       },
       "get": {
-        "tags": ["Regions"],
+        "tags": [
+          "Regions"
+        ],
         "summary": "Hududlar ro'yxati",
         "description": "Barcha tizimga kirgan foydalanuvchilar ko'ra oladi. search berilsa hudud nomi bo'yicha qidiradi.",
-        "security": [{ "bearerAuth": [] }],
-        "parameters": [{ "name": "search", "in": "query", "schema": { "type": "string", "minLength": 1, "maxLength": 100 } }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "$ref": "#/components/parameters/SuperAdminOrganization"
+          }
+        ],
         "responses": {
           "200": {
             "description": "Hududlar ro'yxati",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RegionsResponse" } } }
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegionsResponse"
+                }
+              }
+            }
           },
-          "400": { "$ref": "#/components/responses/BadRequest" },
-          "401": { "$ref": "#/components/responses/Unauthorized" }
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
         }
       }
     },
     "/customers": {
       "get": {
-        "tags": ["Customers"],
+        "tags": [
+          "Customers"
+        ],
         "summary": "Mijozlar ro‘yxati va filtrlar",
         "description": "Filtrlar birga qo‘llanadi. Matn va search katta-kichik harfga sezgir emas, qisman moslikni qidiradi. Min/Max chegaralari ichida. Sana ISO 8601 formatida; faqat YYYY-MM-DD berilgan To sanasi kun oxirigacha olinadi. To‘lov filtrlari bitta to‘lov yozuviga tegishli bo‘ladi. Natija yangi yozuvdan boshlab sahifalanadi.",
-        "security": [{ "bearerAuth": [] }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "parameters": [
-          { "name": "mijoz_id", "in": "query", "description": "Ketma-ket mijoz raqami", "schema": { "type": "integer", "minimum": 1 } },
-          { "name": "mijoz_idMin", "in": "query", "schema": { "type": "integer", "minimum": 1 } },
-          { "name": "mijoz_idMax", "in": "query", "schema": { "type": "integer", "minimum": 1 } },
-          { "name": "regionId", "in": "query", "schema": { "type": "string" } },
-          { "name": "groupId", "in": "query", "schema": { "type": "string" } },
-          { "name": "sectionId", "in": "query", "schema": { "type": "string" } },
-          { "name": "productId", "in": "query", "schema": { "type": "string" } },
-          { "name": "createdBy", "in": "query", "schema": { "type": "string" } },
-          { "name": "assignedTo", "in": "query", "description": "Mas'ul xodim IDsi", "schema": { "type": "string" } },
-          { "name": "paymentId", "in": "query", "schema": { "type": "string" } },
-          { "name": "receivedBy", "in": "query", "schema": { "type": "string" } },
-          { "name": "name", "in": "query", "schema": { "type": "string", "maxLength": 100 } },
-          { "name": "phoneNumber", "in": "query", "description": "Asosiy yoki qo'shimcha telefon raqami bo'yicha qisman qidiradi", "schema": { "type": "string", "maxLength": 100 } },
-          { "name": "productName", "in": "query", "schema": { "type": "string", "maxLength": 100 } },
-          { "name": "description", "in": "query", "schema": { "type": "string", "maxLength": 100 } },
-          { "name": "search", "in": "query", "description": "Ism, telefonlar, mahsulot nomi va izoh bo‘yicha qidiradi", "schema": { "type": "string", "maxLength": 100 } },
-          { "name": "createdByRole", "in": "query", "schema": { "type": "string", "enum": ["org_admin", "employee"] } },
-          { "name": "hasDebt", "in": "query", "schema": { "type": "boolean" } },
-          { "name": "paymentMethod", "in": "query", "schema": { "$ref": "#/components/schemas/PaymentMethod" } },
-          { "name": "paymentProvider", "in": "query", "description": "payment_app ilovasi kodi", "schema": { "$ref": "#/components/schemas/PaymentProvider" } },
-          { "name": "paymentType", "in": "query", "schema": { "type": "string", "enum": ["initial", "installment"] } },
-          { "name": "paymentMonth", "in": "query", "description": "Qaysi oy uchun yozilgan to'lov; YYYY-MM", "schema": { "type": "string", "pattern": "^(?!0000)[0-9]{4}-(0[1-9]|1[0-2])$", "example": "2026-06" } },
-          { "name": "createdFrom", "in": "query", "schema": { "type": "string", "example": "2026-01-01" } },
-          { "name": "createdTo", "in": "query", "schema": { "type": "string", "example": "2026-12-31" } },
-          { "name": "paidFrom", "in": "query", "schema": { "type": "string", "example": "2026-01-01" } },
-          { "name": "paidTo", "in": "query", "schema": { "type": "string", "example": "2026-12-31" } },
-          { "name": "totalPrice", "in": "query", "schema": { "type": "integer" } },
-          { "name": "totalPriceMin", "in": "query", "schema": { "type": "integer" } },
-          { "name": "totalPriceMax", "in": "query", "schema": { "type": "integer" } },
-          { "name": "downPayment", "in": "query", "schema": { "type": "integer" } },
-          { "name": "downPaymentMin", "in": "query", "schema": { "type": "integer" } },
-          { "name": "downPaymentMax", "in": "query", "schema": { "type": "integer" } },
-          { "name": "termMonths", "in": "query", "schema": { "type": "integer" } },
-          { "name": "termMonthsMin", "in": "query", "schema": { "type": "integer" } },
-          { "name": "termMonthsMax", "in": "query", "schema": { "type": "integer" } },
-          { "name": "totalPaid", "in": "query", "schema": { "type": "integer" } },
-          { "name": "totalPaidMin", "in": "query", "schema": { "type": "integer" } },
-          { "name": "totalPaidMax", "in": "query", "schema": { "type": "integer" } },
-          { "name": "remainingBalance", "in": "query", "schema": { "type": "integer" } },
-          { "name": "remainingBalanceMin", "in": "query", "schema": { "type": "integer" } },
-          { "name": "remainingBalanceMax", "in": "query", "schema": { "type": "integer" } },
-          { "name": "paymentAmount", "in": "query", "schema": { "type": "integer" } },
-          { "name": "paymentAmountMin", "in": "query", "schema": { "type": "integer" } },
-          { "name": "paymentAmountMax", "in": "query", "schema": { "type": "integer" } },
-          { "name": "lat", "in": "query", "schema": { "type": "number" } },
-          { "name": "latMin", "in": "query", "schema": { "type": "number" } },
-          { "name": "latMax", "in": "query", "schema": { "type": "number" } },
-          { "name": "long", "in": "query", "schema": { "type": "number" } },
-          { "name": "longMin", "in": "query", "schema": { "type": "number" } },
-          { "name": "longMax", "in": "query", "schema": { "type": "number" } },
-          { "name": "page", "in": "query", "schema": { "type": "integer", "minimum": 1, "default": 1 } },
-          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 } }
+          {
+            "name": "mijoz_id",
+            "in": "query",
+            "description": "Ketma-ket mijoz raqami",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "mijoz_idMin",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "mijoz_idMax",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "regionId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "groupId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sectionId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "productId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "createdBy",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "assignedTo",
+            "in": "query",
+            "description": "Mas'ul xodim IDsi",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "paymentId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "receivedBy",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "phoneNumber",
+            "in": "query",
+            "description": "Asosiy yoki qo'shimcha telefon raqami bo'yicha qisman qidiradi",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "productName",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "description",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "description": "Ism, telefonlar, mahsulot nomi va izoh bo‘yicha qidiradi",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "createdByRole",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "org_admin",
+                "employee"
+              ]
+            }
+          },
+          {
+            "name": "hasDebt",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "paymentMethod",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/PaymentMethod"
+            }
+          },
+          {
+            "name": "paymentProvider",
+            "in": "query",
+            "description": "payment_app ilovasi kodi",
+            "schema": {
+              "$ref": "#/components/schemas/PaymentProvider"
+            }
+          },
+          {
+            "name": "paymentType",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "initial",
+                "installment"
+              ]
+            }
+          },
+          {
+            "name": "paymentMonth",
+            "in": "query",
+            "description": "Qaysi oy uchun yozilgan to'lov; YYYY-MM",
+            "schema": {
+              "type": "string",
+              "pattern": "^(?!0000)[0-9]{4}-(0[1-9]|1[0-2])$",
+              "example": "2026-06"
+            }
+          },
+          {
+            "name": "createdFrom",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "example": "2026-01-01"
+            }
+          },
+          {
+            "name": "createdTo",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "example": "2026-12-31"
+            }
+          },
+          {
+            "name": "paidFrom",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "example": "2026-01-01"
+            }
+          },
+          {
+            "name": "paidTo",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "example": "2026-12-31"
+            }
+          },
+          {
+            "name": "totalPrice",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "totalPriceMin",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "totalPriceMax",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "downPayment",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "downPaymentMin",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "downPaymentMax",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "termMonths",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "termMonthsMin",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "termMonthsMax",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "totalPaid",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "totalPaidMin",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "totalPaidMax",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "remainingBalance",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "remainingBalanceMin",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "remainingBalanceMax",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "paymentAmount",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "paymentAmountMin",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "paymentAmountMax",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "lat",
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "latMin",
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "latMax",
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "long",
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "longMin",
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "longMax",
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "$ref": "#/components/parameters/SuperAdminOrganization"
+          }
         ],
         "responses": {
-          "200": { "description": "Sahifalangan mijozlar", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CustomerListResponse" } } } },
-          "400": { "$ref": "#/components/responses/BadRequest" },
-          "401": { "$ref": "#/components/responses/Unauthorized" },
-          "403": { "$ref": "#/components/responses/Forbidden" }
+          "200": {
+            "description": "Sahifalangan mijozlar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
         }
       },
       "post": {
-        "tags": ["Customers"],
+        "tags": [
+          "Customers"
+        ],
         "summary": "Mijoz va nasiya savdosini yaratish",
         "description": "Sotuvchi, yig'uvchi yoki super-admin mijozni hududga va katalogdagi mahsulotga bog'laydi. groupId > sectionId > productId bog'lanishi tekshiriladi. totalPrice mahsulotning minSellingPrice qiymatidan kam bo'lmasligi kerak. Mijoz joylashuvi lat va long bilan saqlanadi. productName mahsulot nomidan olinadi. Boshlang'ich to'lov shu yozuvda atomik saqlanadi. Summalar butun so'mda.",
-        "security": [{ "bearerAuth": [] }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "requestBody": {
           "required": true,
-          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateCustomerRequest" } } }
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCustomerRequest"
+              }
+            }
+          }
         },
         "responses": {
           "201": {
             "description": "Mijoz yaratildi",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CustomerResponse" } } }
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerResponse"
+                }
+              }
+            }
           },
-          "400": { "$ref": "#/components/responses/BadRequest" },
-          "401": { "$ref": "#/components/responses/Unauthorized" },
-          "403": { "$ref": "#/components/responses/Forbidden" },
-          "404": { "description": "Hudud, guruh, bo'lim yoki mahsulot topilmadi" }
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "Hudud, guruh, bo'lim yoki mahsulot topilmadi"
+          }
         }
       }
     },
     "/customers/nearby": {
       "get": {
-        "tags": ["Customers"],
+        "tags": [
+          "Customers"
+        ],
         "summary": "Berilgan nuqta atrofidagi mijozlar",
         "description": "lat va long markaziy nuqta; radiusMeters metrda (masalan, 1000 yoki 12345). Masofa Yer yuzasi bo'ylab to'g'ri chiziq masofasi (haversine) sifatida hisoblanadi, yo'l masofasi emas. Natija eng yaqindan boshlab tartiblanadi; har bir mijozda distanceMeters metrda va distanceKm kilometrda qaytadi.",
-        "security": [{ "bearerAuth": [] }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "parameters": [
-          { "name": "lat", "in": "query", "required": true, "schema": { "type": "number", "minimum": -90, "maximum": 90 }, "example": 41.2995 },
-          { "name": "long", "in": "query", "required": true, "schema": { "type": "number", "minimum": -180, "maximum": 180 }, "example": 69.2401 },
-          { "name": "radiusMeters", "in": "query", "required": true, "schema": { "type": "integer", "minimum": 1, "maximum": 20038000 }, "example": 1000 }
+          {
+            "name": "lat",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "minimum": -90,
+              "maximum": 90
+            },
+            "example": 41.2995
+          },
+          {
+            "name": "long",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "number",
+              "minimum": -180,
+              "maximum": 180
+            },
+            "example": 69.2401
+          },
+          {
+            "name": "radiusMeters",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 20038000
+            },
+            "example": 1000
+          },
+          {
+            "$ref": "#/components/parameters/SuperAdminOrganization"
+          }
         ],
         "responses": {
-          "200": { "description": "Radius ichidagi mijozlar", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/NearbyCustomerResponse" } } } },
-          "400": { "$ref": "#/components/responses/BadRequest" },
-          "401": { "$ref": "#/components/responses/Unauthorized" },
-          "403": { "$ref": "#/components/responses/Forbidden" }
+          "200": {
+            "description": "Radius ichidagi mijozlar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NearbyCustomerResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
         }
       }
     },
     "/customers/{mijoz_id}": {
       "get": {
-        "tags": ["Customers"],
+        "tags": [
+          "Customers"
+        ],
         "summary": "Mijoz va to'lov tarixini olish",
-        "security": [{ "bearerAuth": [] }],
-        "parameters": [{ "name": "mijoz_id", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "mijoz_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "$ref": "#/components/parameters/SuperAdminOrganization"
+          }
+        ],
         "responses": {
           "200": {
             "description": "Mijoz ma'lumotlari",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CustomerResponse" } } }
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerResponse"
+                }
+              }
+            }
           },
-          "400": { "$ref": "#/components/responses/BadRequest" },
-          "401": { "$ref": "#/components/responses/Unauthorized" },
-          "404": { "$ref": "#/components/responses/CustomerNotFound" }
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/CustomerNotFound"
+          }
         }
       },
       "patch": {
-        "tags": ["Customers"],
+        "tags": [
+          "Customers"
+        ],
         "summary": "Mijozning aloqa va joylashuv ma'lumotlarini tuzatish",
         "description": "name, phoneNumber, addPhoneNumber, address, lat va long ni sotuvchi, yig'uvchi yoki org_admin yangilaydi. lat va long birga yuboriladi. assignedTo ni faqat org_admin mavjud sotuvchi yoki yig'uvchiga o'rnatadi (null bilan olib tashlaydi). Haqiqiy o'zgarishlar auditda oldingi va yangi qiymatlar bilan saqlanadi; o'zgarish bo'lmasa audit=null.",
-        "security": [{ "bearerAuth": [] }],
-        "parameters": [{ "name": "mijoz_id", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } }],
-        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateCustomerRequest" } } } },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "mijoz_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCustomerRequest"
+              }
+            }
+          }
+        },
         "responses": {
-          "200": { "description": "Mijoz yangilandi", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateCustomerResponse" } } } },
-          "400": { "$ref": "#/components/responses/BadRequest" },
-          "401": { "$ref": "#/components/responses/Unauthorized" },
-          "403": { "$ref": "#/components/responses/Forbidden" },
-          "404": { "$ref": "#/components/responses/CustomerNotFound" }
+          "200": {
+            "description": "Mijoz yangilandi",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateCustomerResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/CustomerNotFound"
+          }
         }
       }
     },
@@ -986,96 +2372,418 @@
     },
     "/customers/{mijoz_id}/contacts": {
       "post": {
-        "tags": ["Contacts"], "summary": "Mijoz bilan aloqa qaydini yaratish",
+        "tags": [
+          "Contacts"
+        ],
+        "summary": "Mijoz bilan aloqa qaydini yaratish",
         "description": "Aloqa vaqti server tomonidan yoziladi. outcome=reached yoki no_answer. Va'da bo'lsa promisedDate va promisedAmount birga yuboriladi; summa qolgan qarzdan katta bo'lmaydi va bir vaqtda faqat bitta pending va'da bo'ladi.",
-        "security": [{ "bearerAuth": [] }],
-        "parameters": [{ "name": "mijoz_id", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } }],
-        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateContactRequest" } } } },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "mijoz_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateContactRequest"
+              }
+            }
+          }
+        },
         "responses": {
-          "201": { "description": "Aloqa qaydi yaratildi", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ContactResponse" } } } },
-          "400": { "$ref": "#/components/responses/BadRequest" }, "401": { "$ref": "#/components/responses/Unauthorized" },
-          "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/CustomerNotFound" },
-          "409": { "description": "Va'da summasi qarzdan katta yoki hali pending va'da bor" }
+          "201": {
+            "description": "Aloqa qaydi yaratildi",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/CustomerNotFound"
+          },
+          "409": {
+            "description": "Va'da summasi qarzdan katta yoki hali pending va'da bor"
+          }
         }
       },
       "get": {
-        "tags": ["Contacts"], "summary": "Mijozning aloqa va va'da tarixi",
-        "security": [{ "bearerAuth": [] }],
+        "tags": [
+          "Contacts"
+        ],
+        "summary": "Mijozning aloqa va va'da tarixi",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "parameters": [
-          { "name": "mijoz_id", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } },
-          { "name": "page", "in": "query", "schema": { "type": "integer", "minimum": 1, "default": 1 } },
-          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 } }
+          {
+            "name": "mijoz_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "$ref": "#/components/parameters/SuperAdminOrganization"
+          }
         ],
         "responses": {
-          "200": { "description": "Aloqa tarixi", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ContactListResponse" } } } },
-          "400": { "$ref": "#/components/responses/BadRequest" }, "401": { "$ref": "#/components/responses/Unauthorized" },
-          "403": { "$ref": "#/components/responses/Forbidden" }, "404": { "$ref": "#/components/responses/CustomerNotFound" }
+          "200": {
+            "description": "Aloqa tarixi",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/CustomerNotFound"
+          }
         }
       }
     },
     "/contacts/follow-ups": {
       "get": {
-        "tags": ["Contacts"], "summary": "Bugun yoki ko'rsatilgan kungacha aloqaga chiqish vazifalari",
+        "tags": [
+          "Contacts"
+        ],
+        "summary": "Bugun yoki ko'rsatilgan kungacha aloqaga chiqish vazifalari",
         "description": "Har mijozning faqat oxirgi aloqa qaydidagi nextContactDate hisobga olinadi. Keyingi aloqa qaydi eski vazifani yopadi.",
-        "security": [{ "bearerAuth": [] }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "parameters": [
-          { "name": "through", "in": "query", "schema": { "type": "string", "format": "date", "description": "YYYY-MM-DD; berilmasa Toshkentdagi bugungi kun" } },
-          { "name": "assignedTo", "in": "query", "schema": { "type": "string", "description": "Mas'ul xodim IDsi" } },
-          { "name": "page", "in": "query", "schema": { "type": "integer", "minimum": 1, "default": 1 } },
-          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 } }
+          {
+            "name": "through",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "YYYY-MM-DD; berilmasa Toshkentdagi bugungi kun"
+            }
+          },
+          {
+            "name": "assignedTo",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "Mas'ul xodim IDsi"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "$ref": "#/components/parameters/SuperAdminOrganization"
+          }
         ],
         "responses": {
-          "200": { "description": "Aloqa vazifalari", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ContactTaskListResponse" } } } },
-          "400": { "$ref": "#/components/responses/BadRequest" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }
+          "200": {
+            "description": "Aloqa vazifalari",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactTaskListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
         }
       }
     },
     "/contacts/call-list": {
       "get": {
-        "tags": ["Contacts"], "summary": "Qo'ng'iroq qilinishi kerak bo'lgan mijozlar",
+        "tags": [
+          "Contacts"
+        ],
+        "summary": "Qo'ng'iroq qilinishi kerak bo'lgan mijozlar",
         "description": "Har mijozning faqat oxirgi aloqa qaydidagi nextContactDate olinadi. Sana bo'lmagan qaydlar kirmaydi. due bugun va o'tgan kunlar, upcoming kelajakdagi kunlar, all barcha sanalar. Sana va outcome filtrlari oxirgi qaydga qo'llanadi.",
-        "security": [{ "bearerAuth": [] }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "parameters": [
-          { "name": "status", "in": "query", "schema": { "type": "string", "enum": ["due", "upcoming", "all"], "default": "due" } },
-          { "name": "from", "in": "query", "schema": { "type": "string", "format": "date", "description": "Boshlang'ich sana, shu kun ham kiradi" } },
-          { "name": "to", "in": "query", "schema": { "type": "string", "format": "date", "description": "Oxirgi sana, shu kun ham kiradi" } },
-          { "name": "assignedTo", "in": "query", "schema": { "type": "string", "description": "Mas'ul xodim IDsi" } },
-          { "name": "outcome", "in": "query", "schema": { "type": "string", "enum": ["reached", "no_answer"] } },
-          { "name": "page", "in": "query", "schema": { "type": "integer", "minimum": 1, "default": 1 } },
-          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 } }
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "due",
+                "upcoming",
+                "all"
+              ],
+              "default": "due"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "Boshlang'ich sana, shu kun ham kiradi"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "Oxirgi sana, shu kun ham kiradi"
+            }
+          },
+          {
+            "name": "assignedTo",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "Mas'ul xodim IDsi"
+            }
+          },
+          {
+            "name": "outcome",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "reached",
+                "no_answer"
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "$ref": "#/components/parameters/SuperAdminOrganization"
+          }
         ],
         "responses": {
-          "200": { "description": "Qo'ng'iroqlar ro'yxati", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ContactCallListResponse" } } } },
-          "400": { "$ref": "#/components/responses/BadRequest" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }
+          "200": {
+            "description": "Qo'ng'iroqlar ro'yxati",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactCallListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
         }
       }
     },
     "/contacts/broken-promises": {
       "get": {
-        "tags": ["Contacts"], "summary": "Muddati o'tgan bajarilmagan va'dalar",
+        "tags": [
+          "Contacts"
+        ],
+        "summary": "Muddati o'tgan bajarilmagan va'dalar",
         "description": "Va'dadan keyin va'da kuni oxirigacha qabul qilingan, bekor qilinmagan installment to'lovlari promisedAmount ga yetmagan bo'lsa broken. Keyinroq to'langan pul eski va'dani bajarilgan qilmaydi.",
-        "security": [{ "bearerAuth": [] }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "parameters": [
-          { "name": "assignedTo", "in": "query", "schema": { "type": "string", "description": "Mas'ul xodim IDsi" } },
-          { "name": "page", "in": "query", "schema": { "type": "integer", "minimum": 1, "default": 1 } },
-          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 } }
+          {
+            "name": "assignedTo",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "Mas'ul xodim IDsi"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "$ref": "#/components/parameters/SuperAdminOrganization"
+          }
         ],
         "responses": {
-          "200": { "description": "Bajarilmagan va'dalar", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ContactTaskListResponse" } } } },
-          "400": { "$ref": "#/components/responses/BadRequest" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" }
+          "200": {
+            "description": "Bajarilmagan va'dalar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactTaskListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
         }
       }
     },
     "/payments/options": {
       "get": {
-        "tags": ["Payments"],
+        "tags": [
+          "Payments"
+        ],
         "summary": "To'lov turlari va ilovalar ro'yxati",
         "description": "Usullar va payment_apps collectiondagi 48 ta ilova 5 kategoriyada qaytadi; other qo'shimcha tanlov. Bu ro'yxat qo'lda qayd etish uchun. Provayder orqali real pul yechish integratsiyasi emas.",
-        "security": [{ "bearerAuth": [] }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "responses": {
-          "200": { "description": "To'lov variantlari", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PaymentOptionsResponse" } } } },
-          "401": { "$ref": "#/components/responses/Unauthorized" }
-        }
+          "200": {
+            "description": "To'lov variantlari",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentOptionsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SuperAdminOrganization"
+          }
+        ]
       }
     },
     "/customers/{mijoz_id}/payments": {
@@ -1107,15 +2815,88 @@
     },
     "/notifications/payment-edits": {
       "get": {
-        "tags": ["Notifications"], "summary": "To'lov tahriri bildirishnomalari (faqat org_admin)",
-        "description": "Faqat org_admin bo'lmagan xodimlar qilgan haqiqiy to'lov tahrirlari. Eng yangisi birinchi. unreadCount filtrdan qat'i nazar barcha o'qilmagan bildirishnomalar soni.",
-        "security": [{ "bearerAuth": [] }],
-        "parameters": [
-          { "name": "page", "in": "query", "schema": { "type": "integer", "minimum": 1, "default": 1 } },
-          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 } },
-          { "name": "is_read", "in": "query", "schema": { "type": "boolean" } }
+        "tags": [
+          "Notifications"
         ],
-        "responses": { "200": { "description": "Bildirishnomalar", "content": { "application/json": { "schema": { "type": "object", "properties": { "notifications": { "type": "array", "items": { "$ref": "#/components/schemas/PaymentEditNotification" } }, "total": { "type": "integer" }, "unreadCount": { "type": "integer" }, "page": { "type": "integer" }, "limit": { "type": "integer" } } } } } }, "400": { "$ref": "#/components/responses/BadRequest" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" } }
+        "summary": "To'lov tahriri bildirishnomalari (faqat org_admin)",
+        "description": "Faqat org_admin bo'lmagan xodimlar qilgan haqiqiy to'lov tahrirlari. Eng yangisi birinchi. unreadCount filtrdan qat'i nazar barcha o'qilmagan bildirishnomalar soni.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "is_read",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/SuperAdminOrganization"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bildirishnomalar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "notifications": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PaymentEditNotification"
+                      }
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "unreadCount": {
+                      "type": "integer"
+                    },
+                    "page": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
       }
     },
     "/notifications/payment-edits/read-all": {
@@ -1168,29 +2949,306 @@
     },
     "/customers/{mijoz_id}/audit": {
       "get": {
-        "tags": ["Payments"],
+        "tags": [
+          "Payments"
+        ],
         "summary": "Mijoz va to'lovlar audit tarixi (barcha tizim foydalanuvchilari)",
         "description": "Token bilan kirgan barcha rollar ko'ra oladi. Yangi yozuvlar uchun yaratilish, mijoz ma'lumotlari va savdo shartlarini tuzatish hamda to'lovni bekor qilish voqealari. before va after qiymatlari mavjud yozuvlarda qaytariladi; eski yozuvlar uchun tarix orqaga qarab yaratilmaydi.",
-        "security": [{ "bearerAuth": [] }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "parameters": [
-          { "name": "mijoz_id", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } },
-          { "name": "page", "in": "query", "schema": { "type": "integer", "minimum": 1, "default": 1 } },
-          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 } }
+          {
+            "name": "mijoz_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "$ref": "#/components/parameters/SuperAdminOrganization"
+          }
         ],
         "responses": {
-          "200": { "description": "Audit voqealari", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AuditListResponse" } } } },
-          "400": { "$ref": "#/components/responses/BadRequest" },
-          "401": { "$ref": "#/components/responses/Unauthorized" },
-          "404": { "$ref": "#/components/responses/CustomerNotFound" }
+          "200": {
+            "description": "Audit voqealari",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/CustomerNotFound"
+          }
         }
       }
     },
     "/daily-plans": {
-      "post": { "tags": ["Collections"], "summary": "Yig'uvchi hudud uchun kunlik reja ochadi yoki yopilganini qayta ochadi", "security": [{ "bearerAuth": [] }], "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["regionId"], "properties": { "regionId": { "type": "string" }, "date": { "type": "string", "format": "date", "description": "Berilmasa bugun; o'tgan kun bo'lmaydi" } } } } } }, "responses": { "200": { "description": "Shu hudud va sanadagi yopilgan reja qayta ochildi; mavjud reja qaytariladi", "content": { "application/json": { "schema": { "type": "object", "properties": { "plan": { "$ref": "#/components/schemas/DailyPlan" } } } } } }, "201": { "description": "Reja yaratildi", "content": { "application/json": { "schema": { "type": "object", "properties": { "plan": { "$ref": "#/components/schemas/DailyPlan" } } } } } }, "409": { "description": "Reja allaqachon ochiq yoki boshqa yig'uvchiga tegishli" } } },
-      "get": { "tags": ["Collections"], "summary": "Kunlik rejalar; yig'uvchi o'zinikini, admin barchasini ko'radi", "security": [{ "bearerAuth": [] }], "parameters": [{ "name": "date", "in": "query", "schema": { "type": "string", "format": "date" } }, { "name": "regionId", "in": "query", "schema": { "type": "string" } }, { "name": "ownerId", "in": "query", "schema": { "type": "string" } }], "responses": { "200": { "description": "Rejalar", "content": { "application/json": { "schema": { "type": "object", "properties": { "plans": { "type": "array", "items": { "$ref": "#/components/schemas/DailyPlan" } } } } } } } } }
+      "post": {
+        "tags": [
+          "Collections"
+        ],
+        "summary": "Yig'uvchi hudud uchun kunlik reja ochadi yoki yopilganini qayta ochadi",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "regionId"
+                ],
+                "properties": {
+                  "regionId": {
+                    "type": "string"
+                  },
+                  "date": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "Berilmasa bugun; o'tgan kun bo'lmaydi"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Shu hudud va sanadagi yopilgan reja qayta ochildi; mavjud reja qaytariladi",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "plan": {
+                      "$ref": "#/components/schemas/DailyPlan"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Reja yaratildi",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "plan": {
+                      "$ref": "#/components/schemas/DailyPlan"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Reja allaqachon ochiq yoki boshqa yig'uvchiga tegishli"
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Collections"
+        ],
+        "summary": "Kunlik rejalar; yig'uvchi o'zinikini, admin barchasini ko'radi",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "date",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "regionId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ownerId",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/SuperAdminOrganization"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Rejalar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "plans": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/DailyPlan"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     },
-    "/daily-plans/{id}": { "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }], "get": { "tags": ["Collections"], "summary": "Bitta reja", "security": [{ "bearerAuth": [] }], "responses": { "200": { "description": "Reja", "content": { "application/json": { "schema": { "type": "object", "properties": { "plan": { "$ref": "#/components/schemas/DailyPlan" } } } } } } } } },
-    "/daily-plans/{id}/customers": { "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }, { "name": "page", "in": "query", "schema": { "type": "integer", "minimum": 1 } }, { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100 } }, { "name": "search", "in": "query", "description": "Mijoz ismi, asosiy yoki qo'shimcha telefon raqami va raqamli mijoz ID si bo'yicha qisman qidiradi. total qidiruv natijasiga mos hisoblanadi.", "schema": { "type": "string", "minLength": 1, "maxLength": 100 } }], "get": { "tags": ["Collections"], "summary": "Reja hududidagi barcha mijozlar", "security": [{ "bearerAuth": [] }], "responses": { "200": { "description": "Mijozlar" } } } },
+    "/daily-plans/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Collections"
+        ],
+        "summary": "Bitta reja",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Reja",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "plan": {
+                      "$ref": "#/components/schemas/DailyPlan"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SuperAdminOrganization"
+          }
+        ]
+      }
+    },
+    "/daily-plans/{id}/customers": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "page",
+          "in": "query",
+          "schema": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        {
+          "name": "limit",
+          "in": "query",
+          "schema": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        {
+          "name": "search",
+          "in": "query",
+          "description": "Mijoz ismi, asosiy yoki qo'shimcha telefon raqami va raqamli mijoz ID si bo'yicha qisman qidiradi. total qidiruv natijasiga mos hisoblanadi.",
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        }
+      ],
+      "get": {
+        "tags": [
+          "Collections"
+        ],
+        "summary": "Reja hududidagi barcha mijozlar",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Mijozlar"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SuperAdminOrganization"
+          }
+        ]
+      }
+    },
     "/daily-plans/{planId}/customers/{mijoz_id}/payments": {
       "post": {
         "tags": ["Payments", "Collections"],
@@ -1212,198 +3270,1001 @@
     },
     "/daily-plans/{id}/close": { "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }], "post": { "tags": ["Collections"], "summary": "Rejani egasi shu kuni yopadi", "security": [{ "bearerAuth": [] }], "responses": { "200": { "description": "Reja yopildi" } } } },
     "/daily-plans/{id}/reopen": { "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }], "post": { "tags": ["Collections"], "summary": "Rejani egasi shu kuni qayta ochadi", "security": [{ "bearerAuth": [] }], "responses": { "200": { "description": "Reja ochildi" } } } },
-    "/payments/{paymentId}/void-requests": { "parameters": [{ "name": "paymentId", "in": "path", "required": true, "schema": { "type": "string" } }], "post": { "tags": ["Payments"], "summary": "Yig'uvchi to'lovni bekor qilish so'rovini yuboradi", "security": [{ "bearerAuth": [] }], "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["reason"], "properties": { "reason": { "type": "string", "maxLength": 500 } } } } } }, "responses": { "201": { "description": "So'rov yaratildi" } } }, "get": { "tags": ["Payments"], "summary": "To'lov bekor qilish so'rovlari holati", "security": [{ "bearerAuth": [] }], "responses": { "200": { "description": "So'rovlar" } } } },
-    "/payment-void-requests": { "get": { "tags": ["Payments"], "summary": "Admin bekor qilish so'rovlarini ko'radi", "security": [{ "bearerAuth": [] }], "parameters": [{ "name": "status", "in": "query", "schema": { "type": "string", "enum": ["pending", "approved", "rejected"], "default": "pending" } }], "responses": { "200": { "description": "So'rovlar" } } } },
+    "/payments/{paymentId}/void-requests": {
+      "parameters": [
+        {
+          "name": "paymentId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "tags": [
+          "Payments"
+        ],
+        "summary": "Yig'uvchi to'lovni bekor qilish so'rovini yuboradi",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "So'rov yaratildi"
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Payments"
+        ],
+        "summary": "To'lov bekor qilish so'rovlari holati",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "So'rovlar"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SuperAdminOrganization"
+          }
+        ]
+      }
+    },
+    "/payment-void-requests": {
+      "get": {
+        "tags": [
+          "Payments"
+        ],
+        "summary": "Admin bekor qilish so'rovlarini ko'radi",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "approved",
+                "rejected"
+              ],
+              "default": "pending"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/SuperAdminOrganization"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "So'rovlar"
+          }
+        }
+      }
+    },
     "/payment-void-requests/{id}/reject": { "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }], "post": { "tags": ["Payments"], "summary": "Admin bekor qilish so'rovini rad etadi", "security": [{ "bearerAuth": [] }], "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["reason"], "properties": { "reason": { "type": "string", "maxLength": 500 } } } } } }, "responses": { "200": { "description": "Rad etildi" } } } },
     "/payment-void-requests/{id}/approve": { "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }], "post": { "tags": ["Payments"], "summary": "Admin bekor qilish so'rovini tasdiqlaydi va to'lovni bekor qiladi", "security": [{ "bearerAuth": [] }], "responses": { "200": { "description": "Tasdiqlandi", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/VoidPaymentResponse" } } } } } } },
     "/collections/worklist": {
       "get": {
-        "tags": ["Collections"], "summary": "Muddati kelgan va kechikkan mijozlar ish ro'yxati",
+        "tags": [
+          "Collections"
+        ],
+        "summary": "Muddati kelgan va kechikkan mijozlar ish ro'yxati",
         "description": "Yig'uvchi faqat o'ziga assignedTo orqali biriktirilgan mijozlarni ko'radi; org_admin barchasini ko'radi yoki assignedTo bilan filtrlaydi. Eng eski yopilmagan oylik ulush sanasi bo'yicha today_due, overdue_1_7, overdue_8_30 va overdue_31_plus aniqlanadi. never_paid — muddati kelgan, lekin boshlang'ich to'lovdan tashqari hech narsa to'lamagan mijozlar; bu ro'yxat boshqa bucketlar bilan kesishishi mumkin. Shartnoma grafigi saqlanmagani uchun muddat totalPrice, downPayment, termMonths va createdAt dan hisoblanadi; penya yo'q.",
-        "security": [{ "bearerAuth": [] }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "parameters": [
-          { "name": "bucket", "in": "query", "required": true, "schema": { "type": "string", "enum": ["today_due", "overdue_1_7", "overdue_8_30", "overdue_31_plus", "never_paid"] } },
-          { "name": "assignedTo", "in": "query", "schema": { "type": "string", "description": "Super_admin uchun ixtiyoriy; yig'uvchi faqat o'z ID sini yuborishi mumkin" } },
-          { "name": "page", "in": "query", "schema": { "type": "integer", "minimum": 1, "default": 1 } },
-          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 } }
+          {
+            "name": "bucket",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "today_due",
+                "overdue_1_7",
+                "overdue_8_30",
+                "overdue_31_plus",
+                "never_paid"
+              ]
+            }
+          },
+          {
+            "name": "assignedTo",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "description": "Super_admin uchun ixtiyoriy; yig'uvchi faqat o'z ID sini yuborishi mumkin"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "$ref": "#/components/parameters/SuperAdminOrganization"
+          }
         ],
         "responses": {
-          "200": { "description": "Sahifalangan ish ro'yxati", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CollectionWorklist" } } } },
-          "400": { "$ref": "#/components/responses/BadRequest" }, "401": { "$ref": "#/components/responses/Unauthorized" },
-          "403": { "$ref": "#/components/responses/Forbidden" }
+          "200": {
+            "description": "Sahifalangan ish ro'yxati",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollectionWorklist"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
         }
       }
     },
     "/dashboard/sales": {
       "get": {
-        "tags": ["Dashboard"], "summary": "Sotuvchi yaratgan savdolar statistikasi",
-        "description": "Xodim faqat o'z createdBy savdolarini ko'radi. Admin createdBy va regionId bilan filtrlaydi. Oylik muddat savdo sanasidan keyingi oyning shu kuni hisoblanadi. Reja qoldig'i hozirgi faol to'lovlar asosida hisoblanadi: forMonth ko'rsatilgan to'lov tanlangan oy va undan keyingi oylarni qoplaydi; ortiqcha summa keyingi oyga o'tadi. forMonth bo'lmagan to'lov eng eski qoplanmagan oydan boshlanadi. month.paidAmount faqat shu oyda qabul qilingan va forMonth shu oy bo'lgan bo'lib to'lovlarni oladi; today.paidAmount faqat shu kunda qabul qilingan va forMonth shu kunning oyi bo'lgan bo'lib to'lovlarni oladi. Boshlang'ich, boshqa oy uchun va forMonth belgilanmagan to'lovlar alohida maydonlarda qaytadi. Bekor qilingan to'lovlar hisobga olinmaydi.",
-        "security": [{ "bearerAuth": [] }],
-        "parameters": [
-          { "name": "month", "in": "query", "schema": { "type": "string", "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$" } },
-          { "name": "date", "in": "query", "schema": { "type": "string", "format": "date" } },
-          { "name": "createdBy", "in": "query", "description": "Faqat org_admin", "schema": { "type": "string" } },
-          { "name": "regionId", "in": "query", "description": "Faqat org_admin", "schema": { "type": "string" } }
+        "tags": [
+          "Dashboard"
         ],
-        "responses": { "200": { "description": "Savdo statistikasi", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/DashboardSales" } } } }, "400": { "$ref": "#/components/responses/BadRequest" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" } }
+        "summary": "Sotuvchi yaratgan savdolar statistikasi",
+        "description": "Xodim faqat o'z createdBy savdolarini ko'radi. Admin createdBy va regionId bilan filtrlaydi. Oylik muddat savdo sanasidan keyingi oyning shu kuni hisoblanadi. Reja qoldig'i hozirgi faol to'lovlar asosida hisoblanadi: forMonth ko'rsatilgan to'lov tanlangan oy va undan keyingi oylarni qoplaydi; ortiqcha summa keyingi oyga o'tadi. forMonth bo'lmagan to'lov eng eski qoplanmagan oydan boshlanadi. month.paidAmount faqat shu oyda qabul qilingan va forMonth shu oy bo'lgan bo'lib to'lovlarni oladi; today.paidAmount faqat shu kunda qabul qilingan va forMonth shu kunning oyi bo'lgan bo'lib to'lovlarni oladi. Boshlang'ich, boshqa oy uchun va forMonth belgilanmagan to'lovlar alohida maydonlarda qaytadi. Bekor qilingan to'lovlar hisobga olinmaydi.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "month",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "createdBy",
+            "in": "query",
+            "description": "Faqat org_admin",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "regionId",
+            "in": "query",
+            "description": "Faqat org_admin",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/SuperAdminOrganization"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Savdo statistikasi",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardSales"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
       }
     },
     "/dashboard/sales/payments": {
       "get": {
-        "tags": ["Dashboard"], "summary": "Savdo dashboardidagi oy davomida qabul qilingan to'lovlar ro'yxati",
-        "description": "paidAt Toshkent vaqti bo'yicha month ichida bo'lgan faol to'lovlar qaytadi. Odatiy category=installment shu oy uchun (current_month) va boshqa oy uchun (other_month) belgilangan bo'lib to'lovlarni birlashtiradi; har bir yozuv category bilan ajratiladi. initial va unassigned alohida olinadi. search mijoz ismi, telefonlari, manzili, mahsulot nomi, izohi va aniq mijoz ID bo'yicha qidiradi; qidiruv jami total va sahifalashdan oldin qo'llanadi. Xodim faqat o'zi yaratgan savdo mijozlarini ko'radi; org_admin createdBy va regionId bilan filtrlay oladi. total to'lov yozuvlari soni, noyob mijozlar soni emas.",
-        "security": [{ "bearerAuth": [] }],
-        "parameters": [
-          { "name": "month", "in": "query", "schema": { "type": "string", "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$" } },
-          { "name": "category", "in": "query", "schema": { "type": "string", "enum": ["installment", "current_month", "other_month", "initial", "unassigned"], "default": "installment" } },
-          { "name": "search", "in": "query", "description": "Mijoz ismi, telefonlari, manzili, mahsulot nomi, izohi yoki aniq mijoz ID; 1–100 belgi", "schema": { "type": "string", "minLength": 1, "maxLength": 100 } },
-          { "name": "createdBy", "in": "query", "description": "Faqat org_admin", "schema": { "type": "string" } },
-          { "name": "regionId", "in": "query", "description": "Faqat org_admin", "schema": { "type": "string" } },
-          { "name": "page", "in": "query", "schema": { "type": "integer", "minimum": 1, "default": 1 } },
-          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 } }
+        "tags": [
+          "Dashboard"
         ],
-        "responses": { "200": { "description": "Oylik to'lovlar ro'yxati", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/DashboardSalesPayments" } } } }, "400": { "$ref": "#/components/responses/BadRequest" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" } }
+        "summary": "Savdo dashboardidagi oy davomida qabul qilingan to'lovlar ro'yxati",
+        "description": "paidAt Toshkent vaqti bo'yicha month ichida bo'lgan faol to'lovlar qaytadi. Odatiy category=installment shu oy uchun (current_month) va boshqa oy uchun (other_month) belgilangan bo'lib to'lovlarni birlashtiradi; har bir yozuv category bilan ajratiladi. initial va unassigned alohida olinadi. search mijoz ismi, telefonlari, manzili, mahsulot nomi, izohi va aniq mijoz ID bo'yicha qidiradi; qidiruv jami total va sahifalashdan oldin qo'llanadi. Xodim faqat o'zi yaratgan savdo mijozlarini ko'radi; org_admin createdBy va regionId bilan filtrlay oladi. total to'lov yozuvlari soni, noyob mijozlar soni emas.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "month",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "installment",
+                "current_month",
+                "other_month",
+                "initial",
+                "unassigned"
+              ],
+              "default": "installment"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "description": "Mijoz ismi, telefonlari, manzili, mahsulot nomi, izohi yoki aniq mijoz ID; 1–100 belgi",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "createdBy",
+            "in": "query",
+            "description": "Faqat org_admin",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "regionId",
+            "in": "query",
+            "description": "Faqat org_admin",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "$ref": "#/components/parameters/SuperAdminOrganization"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Oylik to'lovlar ro'yxati",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardSalesPayments"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
       }
     },
     "/dashboard/collections": {
       "get": {
-        "tags": ["Dashboard"], "summary": "Xodim shaxsan qabul qilgan pul statistikasi",
-        "description": "payments.receivedBy va paidAt bo'yicha; voided to'lovlar kirmaydi. Hudud filtri mijozning joriy regionId maydoniga qaraydi. Xodim faqat o'z to'lovlarini ko'radi.",
-        "security": [{ "bearerAuth": [] }],
-        "parameters": [
-          { "name": "month", "in": "query", "schema": { "type": "string", "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$" } },
-          { "name": "date", "in": "query", "schema": { "type": "string", "format": "date" } },
-          { "name": "receivedBy", "in": "query", "description": "Faqat org_admin", "schema": { "type": "string" } },
-          { "name": "regionId", "in": "query", "description": "Faqat org_admin", "schema": { "type": "string" } }
+        "tags": [
+          "Dashboard"
         ],
-        "responses": { "200": { "description": "Qabul qilingan to'lovlar", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/DashboardCollections" } } } }, "400": { "$ref": "#/components/responses/BadRequest" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" } }
+        "summary": "Xodim shaxsan qabul qilgan pul statistikasi",
+        "description": "payments.receivedBy va paidAt bo'yicha; voided to'lovlar kirmaydi. Hudud filtri mijozning joriy regionId maydoniga qaraydi. Xodim faqat o'z to'lovlarini ko'radi.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "month",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "receivedBy",
+            "in": "query",
+            "description": "Faqat org_admin",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "regionId",
+            "in": "query",
+            "description": "Faqat org_admin",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/SuperAdminOrganization"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Qabul qilingan to'lovlar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardCollections"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
       }
     },
     "/dashboard/collections/payments": {
       "get": {
-        "tags": ["Dashboard"], "summary": "Kun davomida shaxsan qabul qilingan to'lovlar ro'yxati",
-        "description": "paidAt Toshkent vaqti bo'yicha date ichida bo'lgan faol to'lovlar qaytadi. Odatiy category=all boshlang'ich va keyingi to'lovlarni birga beradi; initial yoki installment bilan alohida olinadi. search mijoz ismi, telefonlari, manzili, mahsulot nomi, izohi va aniq mijoz ID bo'yicha qidiradi; qidiruv jami total va sahifalashdan oldin qo'llanadi. Xodim faqat o'zi receivedBy sifatida qayd etgan to'lovlarni ko'radi. Super_admin receivedBy va mijozning joriy regionId maydoni bilan filtrlay oladi. total to'lov yozuvlari soni, noyob mijozlar soni emas.",
-        "security": [{ "bearerAuth": [] }],
-        "parameters": [
-          { "name": "date", "in": "query", "schema": { "type": "string", "format": "date" } },
-          { "name": "category", "in": "query", "schema": { "type": "string", "enum": ["all", "initial", "installment"], "default": "all" } },
-          { "name": "search", "in": "query", "description": "Mijoz ismi, telefonlari, manzili, mahsulot nomi, izohi yoki aniq mijoz ID; 1–100 belgi", "schema": { "type": "string", "minLength": 1, "maxLength": 100 } },
-          { "name": "receivedBy", "in": "query", "description": "Faqat org_admin", "schema": { "type": "string" } },
-          { "name": "regionId", "in": "query", "description": "Faqat org_admin", "schema": { "type": "string" } },
-          { "name": "page", "in": "query", "schema": { "type": "integer", "minimum": 1, "default": 1 } },
-          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 } }
+        "tags": [
+          "Dashboard"
         ],
-        "responses": { "200": { "description": "Kunlik to'lovlar ro'yxati", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/DashboardCollectionPayments" } } } }, "400": { "$ref": "#/components/responses/BadRequest" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "403": { "$ref": "#/components/responses/Forbidden" } }
+        "summary": "Kun davomida shaxsan qabul qilingan to'lovlar ro'yxati",
+        "description": "paidAt Toshkent vaqti bo'yicha date ichida bo'lgan faol to'lovlar qaytadi. Odatiy category=all boshlang'ich va keyingi to'lovlarni birga beradi; initial yoki installment bilan alohida olinadi. search mijoz ismi, telefonlari, manzili, mahsulot nomi, izohi va aniq mijoz ID bo'yicha qidiradi; qidiruv jami total va sahifalashdan oldin qo'llanadi. Xodim faqat o'zi receivedBy sifatida qayd etgan to'lovlarni ko'radi. Super_admin receivedBy va mijozning joriy regionId maydoni bilan filtrlay oladi. total to'lov yozuvlari soni, noyob mijozlar soni emas.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "date",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "initial",
+                "installment"
+              ],
+              "default": "all"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "description": "Mijoz ismi, telefonlari, manzili, mahsulot nomi, izohi yoki aniq mijoz ID; 1–100 belgi",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "receivedBy",
+            "in": "query",
+            "description": "Faqat org_admin",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "regionId",
+            "in": "query",
+            "description": "Faqat org_admin",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "$ref": "#/components/parameters/SuperAdminOrganization"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Kunlik to'lovlar ro'yxati",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardCollectionPayments"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
       }
     },
     "/reports/revenue": {
       "get": {
-        "tags": ["Reports"], "summary": "Kunlik yoki oylik tushum",
+        "tags": [
+          "Reports"
+        ],
+        "summary": "Kunlik yoki oylik tushum",
         "description": "paidAt Toshkent vaqti bo'yicha guruhlanadi. Bekor qilingan to'lovlar hisobga olinmaydi. Sana oralig'i ikki tomondan ham kiritiladi; from/to berilmasa bugungi kun olinadi. Faqat org_admin.",
-        "security": [{ "bearerAuth": [] }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "parameters": [
-          { "name": "from", "in": "query", "schema": { "type": "string", "format": "date" } },
-          { "name": "to", "in": "query", "schema": { "type": "string", "format": "date" } },
-          { "name": "groupBy", "in": "query", "schema": { "type": "string", "enum": ["day", "month"], "default": "day" } },
-          { "name": "format", "in": "query", "schema": { "type": "string", "enum": ["json", "csv"], "default": "json" } }
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "groupBy",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "day",
+                "month"
+              ],
+              "default": "day"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "csv"
+              ],
+              "default": "json"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/SuperAdminOrganization"
+          }
         ],
         "responses": {
-          "200": { "description": "Tushum hisobot yoki CSV fayl", "content": {
-            "application/json": { "schema": { "$ref": "#/components/schemas/RevenueReport" } },
-            "text/csv": { "schema": { "type": "string" } }
-          } },
-          "400": { "$ref": "#/components/responses/BadRequest" }, "401": { "$ref": "#/components/responses/Unauthorized" },
-          "403": { "$ref": "#/components/responses/Forbidden" }
+          "200": {
+            "description": "Tushum hisobot yoki CSV fayl",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevenueReport"
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
         }
       }
     },
     "/reports/sales": {
       "get": {
-        "tags": ["Reports"], "summary": "Hudud yoki xodim bo'yicha savdo",
+        "tags": [
+          "Reports"
+        ],
+        "summary": "Hudud yoki xodim bo'yicha savdo",
         "description": "Mijoz createdAt sanasi Toshkent vaqti bo'yicha tanlanadi. salesAmount — yaratilgan savdolarning totalPrice yig'indisi; keyingi to'lovlarga bog'liq emas. Faqat org_admin.",
-        "security": [{ "bearerAuth": [] }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "parameters": [
-          { "name": "from", "in": "query", "schema": { "type": "string", "format": "date" } },
-          { "name": "to", "in": "query", "schema": { "type": "string", "format": "date" } },
-          { "name": "groupBy", "in": "query", "schema": { "type": "string", "enum": ["region", "staff"], "default": "region" } },
-          { "name": "format", "in": "query", "schema": { "type": "string", "enum": ["json", "csv"], "default": "json" } }
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "groupBy",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "region",
+                "staff"
+              ],
+              "default": "region"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "csv"
+              ],
+              "default": "json"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/SuperAdminOrganization"
+          }
         ],
         "responses": {
-          "200": { "description": "Savdo hisoboti yoki CSV fayl", "content": {
-            "application/json": { "schema": { "$ref": "#/components/schemas/SalesReport" } },
-            "text/csv": { "schema": { "type": "string" } }
-          } },
-          "400": { "$ref": "#/components/responses/BadRequest" }, "401": { "$ref": "#/components/responses/Unauthorized" },
-          "403": { "$ref": "#/components/responses/Forbidden" }
+          "200": {
+            "description": "Savdo hisoboti yoki CSV fayl",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SalesReport"
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
         }
       }
     },
     "/reports/debt": {
       "get": {
-        "tags": ["Reports"], "summary": "Joriy va kechikkan qarz",
+        "tags": [
+          "Reports"
+        ],
+        "summary": "Joriy va kechikkan qarz",
         "description": "Joriy remainingBalance yig'indisi va muddati o'tgan oyliklarning qoplanmagan qismi. Moliyalashtirilgan summa (totalPrice - downPayment) termMonths oyga teng taqsimlanadi; birinchi ulush savdodan 1 oy keyin to'lanishi kerak. forMonth ko'rsatilgan to'lov tanlangan va keyingi oylarni, forMonth bo'lmagan to'lov eng eski ochiq oyni qoplaydi. Noto'g'ri/eski ma'lumotlar unclassifiedDebt ga ajratiladi. Faqat joriy holat; tarixiy sana qabul qilinmaydi. Faqat org_admin.",
-        "security": [{ "bearerAuth": [] }],
-        "parameters": [{ "name": "format", "in": "query", "schema": { "type": "string", "enum": ["json", "csv"], "default": "json" } }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "format",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "csv"
+              ],
+              "default": "json"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/SuperAdminOrganization"
+          }
+        ],
         "responses": {
-          "200": { "description": "Qarz hisoboti yoki CSV fayl", "content": {
-            "application/json": { "schema": { "$ref": "#/components/schemas/DebtReport" } },
-            "text/csv": { "schema": { "type": "string" } }
-          } },
-          "400": { "$ref": "#/components/responses/BadRequest" }, "401": { "$ref": "#/components/responses/Unauthorized" },
-          "403": { "$ref": "#/components/responses/Forbidden" }
+          "200": {
+            "description": "Qarz hisoboti yoki CSV fayl",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DebtReport"
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
         }
       }
     },
     "/reports/monthly-debts": {
       "get": {
-        "tags": ["Reports"], "summary": "Oy yoki yil va summa oralig'i bo'yicha qarzlar",
+        "tags": [
+          "Reports"
+        ],
+        "summary": "Oy yoki yil va summa oralig'i bo'yicha qarzlar",
         "description": "month berilsa tanlangan oy uchun hisoblangan to'lanmagan qism (debtAmount) qaytadi. month berilmasa yilning 12 oyi bo'yicha qismlar va yillik jami qaytadi. Oylik reja totalPrice - downPayment ni termMonths oyga teng taqsimlaydi. paidAmount shu oy rejasiga qo'llangan to'lovlar summasi: forMonth tanlangan oydan, forMonth yo'q to'lov eng eski ochiq oydan boshlanadi; ortiqcha pul keyingi oyga o'tadi. Bu joriy ma'lumotlardan hisoblanadi, tarixiy balans emas. CSV faqat so'ralgan sahifani beradi. Barcha tizim xodimlari uchun.",
-        "security": [{ "bearerAuth": [] }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "parameters": [
-          { "name": "year", "in": "query", "required": true, "schema": { "type": "integer", "minimum": 1000, "maximum": 9999 } },
-          { "name": "month", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 12 }, "description": "Berilmasa yil bo'yicha natija qaytadi" },
-          { "name": "minAmount", "in": "query", "required": true, "schema": { "type": "integer", "minimum": 0 }, "description": "Eng kichik oylik qarz, so'mda" },
-          { "name": "maxAmount", "in": "query", "required": true, "schema": { "type": "integer", "minimum": 0 }, "description": "Eng katta oylik qarz, so'mda" },
-          { "name": "page", "in": "query", "schema": { "type": "integer", "minimum": 1, "default": 1 } },
-          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 } },
-          { "name": "format", "in": "query", "schema": { "type": "string", "enum": ["json", "csv"], "default": "json" } }
+          {
+            "name": "year",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1000,
+              "maximum": 9999
+            }
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12
+            },
+            "description": "Berilmasa yil bo'yicha natija qaytadi"
+          },
+          {
+            "name": "minAmount",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "description": "Eng kichik oylik qarz, so'mda"
+          },
+          {
+            "name": "maxAmount",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "description": "Eng katta oylik qarz, so'mda"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "csv"
+              ],
+              "default": "json"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/SuperAdminOrganization"
+          }
         ],
         "responses": {
-          "200": { "description": "Summa oralig'idagi oylik yoki yillik qarzlar; JSON yoki CSV sahifa", "content": {
-            "application/json": { "schema": { "oneOf": [
-              { "$ref": "#/components/schemas/MonthlyDebtsReport" },
-              { "$ref": "#/components/schemas/YearlyDebtsReport" }
-            ] } },
-            "text/csv": { "schema": { "type": "string" } }
-          } },
-          "400": { "$ref": "#/components/responses/BadRequest" }, "401": { "$ref": "#/components/responses/Unauthorized" },
-          "403": { "$ref": "#/components/responses/Forbidden" }
+          "200": {
+            "description": "Summa oralig'idagi oylik yoki yillik qarzlar; JSON yoki CSV sahifa",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/MonthlyDebtsReport"
+                    },
+                    {
+                      "$ref": "#/components/schemas/YearlyDebtsReport"
+                    }
+                  ]
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
         }
       }
     },
     "/reports/monthly-underpaid": {
       "get": {
-        "tags": ["Reports"], "summary": "Oylik to'lovni qilmagan yoki kam to'lagan mijozlar",
+        "tags": [
+          "Reports"
+        ],
+        "summary": "Oylik to'lovni qilmagan yoki kam to'lagan mijozlar",
         "description": "Belgilangan oy uchun rejasiga qo'llangan summa 0 bo'lsa unpaid, 0 dan ko'p lekin oylikdan kam bo'lsa underpaid. paidAmount haqiqiy paidAt oyi tushumi emas, shu oy rejasiga taqsimlangan kredit. forMonth ko'rsatilgan to'lov tanlangan va keyingi oylarni, forMonth yo'q to'lov eng eski ochiq oyni qoplaydi. Bekor qilingan to'lovlar kirmaydi. Hech qanday penya yo'q. CSV faqat so'ralgan sahifani chiqaradi. Barcha tizim xodimlari uchun.",
-        "security": [{ "bearerAuth": [] }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "parameters": [
-          { "name": "month", "in": "query", "schema": { "type": "string", "pattern": "^[1-9][0-9]{3}-(0[1-9]|1[0-2])$", "description": "YYYY-MM; berilmasa Toshkentdagi joriy oy" } },
-          { "name": "page", "in": "query", "schema": { "type": "integer", "minimum": 1, "default": 1 } },
-          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 } },
-          { "name": "format", "in": "query", "schema": { "type": "string", "enum": ["json", "csv"], "default": "json" } }
+          {
+            "name": "month",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{3}-(0[1-9]|1[0-2])$",
+              "description": "YYYY-MM; berilmasa Toshkentdagi joriy oy"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "csv"
+              ],
+              "default": "json"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/SuperAdminOrganization"
+          }
         ],
         "responses": {
-          "200": { "description": "To'lanmagan yoki qisman to'langan oylar; JSON yoki CSV sahifa", "content": {
-            "application/json": { "schema": { "$ref": "#/components/schemas/MonthlyUnderpaidReport" } },
-            "text/csv": { "schema": { "type": "string" } }
-          } },
-          "400": { "$ref": "#/components/responses/BadRequest" }, "401": { "$ref": "#/components/responses/Unauthorized" },
-          "403": { "$ref": "#/components/responses/Forbidden" }
+          "200": {
+            "description": "To'lanmagan yoki qisman to'langan oylar; JSON yoki CSV sahifa",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonthlyUnderpaidReport"
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
         }
       }
     }
   },
   "components": {
+    "parameters": {
+      "SuperAdminOrganization": {
+        "name": "X-Organization-Id",
+        "in": "header",
+        "required": false,
+        "description": "Faqat super_admin uchun tashkilot filtri. Berilmasa barcha tashkilotlar. Boshliq va xodim boshqa tashkilotni tanlay olmaydi.",
+        "schema": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{24}$"
+        }
+      }
+    },
     "securitySchemes": {
       "bearerAuth": { "type": "http", "scheme": "bearer", "bearerFormat": "JWT" }
     },

@@ -85,7 +85,7 @@ function registerDailyPlanRoutes(app, { authenticate, dailyPlans, regions, custo
     if (hasRole(actor, 'yiguvchi') && ownerId && ownerId.toLowerCase() !== actor._id.toString()) return res.status(403).json({ message: 'Faqat o‘z rejalaringizni ko‘rasiz.' });
     try {
       const nowDate = new Date(now());
-      await closeExpiredPlans(dailyPlans, nowDate);
+      if (actor.role !== 'super_admin') await closeExpiredPlans(dailyPlans, nowDate);
       const filter = { ...(hasRole(actor, 'yiguvchi') ? { ownerId: actor._id } : ownerId ? { ownerId: new ObjectId(ownerId) } : {}),
         ...(date && { date }), ...(regionId && { regionId: new ObjectId(regionId) }) };
       const plans = await dailyPlans.find(filter).sort({ date: -1, createdAt: -1, _id: -1 }).toArray();
@@ -102,7 +102,7 @@ function registerDailyPlanRoutes(app, { authenticate, dailyPlans, regions, custo
     if (!ObjectId.isValid(req.params.id)) return res.status(400).json({ message: 'Reja ID noto‘g‘ri.' });
     try {
       const nowDate = new Date(now());
-      await closeExpiredPlans(dailyPlans, nowDate);
+      if (actor.role !== 'super_admin') await closeExpiredPlans(dailyPlans, nowDate);
       const plan = await dailyPlans.findOne({ _id: new ObjectId(req.params.id) });
       if (!plan) return res.status(404).json({ message: 'Reja topilmadi.' });
       if (hasRole(actor, 'yiguvchi') && !plan.ownerId.equals(actor._id)) return res.status(403).json({ message: 'Ruxsat yo‘q.' });

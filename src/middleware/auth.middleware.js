@@ -26,6 +26,8 @@ function createAuthMiddleware({ users, organizations, refreshSessions, jwtSecret
         if (!session) return res.status(401).json({ message: 'Sessiya tugadi.' });
         res.locals.session = session;
       }
+      const readOnly = ['GET', 'HEAD'].includes(req.method);
+      let organizationId = user.organizationId;
       if (user.role !== 'super_admin') {
         if (!payload.sid || !user.organizationId) return res.status(401).json({ message: 'Sessiya tugadi.' });
         const organization = await organizations.findOne({ _id: user.organizationId });
@@ -37,11 +39,21 @@ function createAuthMiddleware({ users, organizations, refreshSessions, jwtSecret
           return res.status(401).json({ message: 'Sessiya tugadi.' });
         }
         res.locals.organization = organization;
-      } else if (!req.path.startsWith('/auth/') && !req.path.startsWith('/organizations')) {
+      } else if (!readOnly && !req.path.startsWith('/auth/') && !req.path.startsWith('/organizations')) {
         return res.status(403).json({ message: 'Bu amal tashkilot foydalanuvchilari uchun.' });
       }
+      const selectedOrganization = req.get('X-Organization-Id');
+      if (user.role === 'super_admin' && readOnly && selectedOrganization !== undefined) {
+        if (!/^[a-f\d]{24}$/i.test(selectedOrganization)) return res.status(400).json({ message: 'X-Organization-Id noto‘g‘ri.' });
+        organizationId = new ObjectId(selectedOrganization);
+        if (!await organizations.findOne({ _id: organizationId })) return res.status(404).json({ message: 'Tashkilot topilmadi.' });
+      } else if (user.role !== 'super_admin' && selectedOrganization !== undefined && selectedOrganization !== String(user.organizationId)) {
+        return res.status(403).json({ message: 'Boshqa tashkilotni tanlash uchun ruxsat yo‘q.' });
+      }
       res.locals.currentUser = user;
-      return organizationContext.run({ organizationId: user.organizationId }, next);
+      return organizationContext.run({ organizationId,
+        globalRead: user.role === 'super_admin' && readOnly,
+      }, next);
     } catch (error) {
       if (error instanceof jwt.JsonWebTokenError || error instanceof jwt.TokenExpiredError) {
         return res.status(401).json({ message: 'Sessiya tugadi.' });
@@ -58,7 +70,8 @@ function createAuthMiddleware({ users, organizations, refreshSessions, jwtSecret
     return next();
   }
 
-  function requireOrgAdmin(_req, res, next) {
+  function requireOrgAdmin(req, res, next) {
+    if (res.locals.currentUser.role === 'super_admin' && ['GET', 'HEAD'].includes(req.method)) return next();
     if (res.locals.currentUser.role !== 'org_admin') return res.status(403).json({ message: 'Bu amal tashkilot boshlig‘i uchun.' });
     return next();
   }
