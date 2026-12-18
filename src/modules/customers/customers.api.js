@@ -8,6 +8,7 @@ const { withPaymentBalances } = require('../payments/payment-balances');
 const { syncPaymentAllocations } = require('../payments/payment-allocations');
 const { localDate } = require('../reports/reports.service');
 const { withRollback } = require('./rollback');
+const { customerNotificationSnapshot, notifyCustomerAction } = require('../notifications/customer-notifications.service');
 
 const CREATOR_ROLES = new Set(['org_admin', 'employee']);
 const ID_FILTERS = ['regionId', 'groupId', 'sectionId', 'productId', 'createdBy', 'assignedTo', 'paymentId', 'receivedBy'];
@@ -250,7 +251,17 @@ function nearbyQuery(query) {
   return { lat, long, radiusMeters };
 }
 
-function registerCustomerRoutes(app, { authenticate, users, customers, payments, paymentApps, paymentRequests, paymentVoidRequests, paymentEditNotifications, dailyPlans, auditLogs, counters, regions, productCategories, products, jwtSecret, logger, now }) {
+function registerCustomerRoutes(app, { authenticate, users, customers, payments, paymentApps, paymentRequests, paymentVoidRequests, paymentEditNotifications, customerNotifications, dailyPlans, auditLogs, counters, regions, productCategories, products, jwtSecret, logger, now }) {
+  async function recordCustomerAction(step, audit, customer, actor) {
+    audit.notificationSnapshot = customerNotificationSnapshot(customer, audit);
+    audit.notificationActorRole = actor.activeMode ?? actor.role;
+    await step(() => auditLogs.insertOne(audit), async () => {
+      if (customerNotifications) await customerNotifications.deleteMany({ auditId: audit._id });
+      return auditLogs.deleteOne({ _id: audit._id });
+    });
+    if (customerNotifications) await notifyCustomerAction({ audit, customerNotifications, users });
+  }
+
   async function withPayments(items) {
     if (!items.length) return items;
     const rows = await payments.find({ customerId: { $in: items.map((item) => item._id) } })
@@ -420,8 +431,7 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
           const customerAudit = auditEntry({ action: 'customer.created', customer: savedCustomer, actor, createdAt,
             after: { balance: balanceSnapshot(savedCustomer) } });
           customerAudit._id = new ObjectId();
-          await step(() => auditLogs.insertOne(customerAudit),
-            () => auditLogs.deleteOne({ _id: customerAudit._id }));
+          await recordCustomerAction(step, customerAudit, savedCustomer, actor);
           if (initialPayment) {
             await step(() => payments.insertOne({ ...initialPayment, customerId: result.insertedId, mijoz_id: document.mijoz_id }),
               () => payments.deleteOne({ _id: initialPayment._id }));
@@ -530,7 +540,7 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
           audit = auditEntry({ action: 'customer.updated', customer: updated, actor: res.locals.currentUser,
             createdAt: changedAt, before, after });
           audit._id = new ObjectId();
-          await step(() => auditLogs.insertOne(audit), () => auditLogs.deleteOne({ _id: audit._id }));
+          await recordCustomerAction(step, audit, updated, res.locals.currentUser);
       }, logger);
       return res.json({ customer: publicCustomer((await withPayments([updated]))[0]), audit: audit ? publicAudit(audit) : null });
     } catch (error) {
@@ -586,7 +596,7 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
           before: { totalPrice: customer.totalPrice, termMonths: customer.termMonths, remainingBalance: customer.remainingBalance },
           after: { totalPrice: updated.totalPrice, termMonths: updated.termMonths, remainingBalance: updated.remainingBalance } });
         audit._id = new ObjectId();
-        await step(() => auditLogs.insertOne(audit), () => auditLogs.deleteOne({ _id: audit._id }));
+        await recordCustomerAction(step, audit, updated, res.locals.currentUser);
       }, logger);
       return res.json({ customer: publicCustomer((await withPayments([updated]))[0]), audit: audit ? publicAudit(audit) : null });
     } catch (error) {

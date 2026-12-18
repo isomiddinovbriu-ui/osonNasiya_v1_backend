@@ -3096,6 +3096,165 @@
         }
       }
     },
+    "/notifications/customers": {
+      "get": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Mijoz yaratish va tahrirlash bildirishnomalari",
+        "description": "Mijoz yaratilganda, shaxsiy malumotlari yoki narx-muddat shartlari ozgarganda tashkilot boshligi va faol xodimlarga bittadan xabar. Holat har bir foydalanuvchi va tokendagi rol uchun alohida. changedFields ozgargan maydonlar nomlari; yaratishda bosh royxat. Mijozni ochish uchun mijoz_id ishlatiladi. Yangi xodimga oldingi mijoz auditlaridan xabarlar cron ishlatmasdan biriktiriladi. Yangi hodisalarda amal paytidagi malumotlar saqlanadi; eski auditlarda surat bolmasa mijozning mavjud malumotlari ishlatiladi. Tolov amallari bu royxatga kirmaydi.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "is_read",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "false: o'qilmaganlar; true: o'qilganlar. Berilmasa barchasi."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Shaxsiy ro'yxat; unreadCount barcha o'qilmagan bildirishnomalar soni",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerNotifications"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/notifications/customers/read-all": {
+      "patch": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Joriy roldagi barcha mijoz xabarlarini oqilgan qilish",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Faqat joriy foydalanuvchining tanlangan rolidagi o'qilmaganlar yangilanadi. Boshqa rollar va foydalanuvchilarga ta'sir qilmaydi. Takroriy so'rovda markedCount: 0.",
+        "responses": {
+          "200": {
+            "description": "Yangilangan bildirishnomalar soni",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "markedCount"
+                  ],
+                  "properties": {
+                    "markedCount": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/notifications/customers/{id}/read": {
+      "patch": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Bitta mijoz xabarini joriy rolda oqilgan qilish",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Faqat tokendan olingan rol uchun o'qilgan qilinadi. Rol body yoki query orqali tanlanmaydi. Boshqa foydalanuvchi yoki tashkilot uchun 404. Takroriy so'rovda shu rolning dastlabki readAt vaqti saqlanadi.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{24}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bildirishnoma",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "notification": {
+                      "$ref": "#/components/schemas/CustomerNotification"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "Bildirishnoma topilmadi"
+          }
+        }
+      }
+    },
     "/notifications/regions": {
       "get": {
         "tags": [
@@ -5166,6 +5325,154 @@
             }
           }
         },
+      "CustomerNotification": {
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "actorId",
+          "actorName",
+          "actorRole",
+          "createdAt",
+          "is_read",
+          "readAt",
+          "recipientRole",
+          "regionId",
+          "auditId",
+          "customerId",
+          "mijoz_id",
+          "customerName",
+          "phoneNumber",
+          "productName",
+          "totalPrice",
+          "termMonths",
+          "changedFields"
+        ],
+        "properties": {
+          "recipientRole": {
+            "type": "string",
+            "enum": [
+              "org_admin",
+              "sotuvchi",
+              "yiguvchi",
+              "product_creator"
+            ],
+            "description": "Holati qaytarilgan rol; backend tokendan aniqlaydi."
+          },
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "customer.created",
+              "customer.updated",
+              "customer.terms_updated"
+            ]
+          },
+          "actorId": {
+            "type": "string"
+          },
+          "actorName": {
+            "type": "string",
+            "nullable": true
+          },
+          "actorRole": {
+            "type": "string",
+            "enum": [
+              "org_admin",
+              "sotuvchi",
+              "yiguvchi",
+              "employee"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "is_read": {
+            "type": "boolean"
+          },
+          "readAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "regionId": {
+            "type": "string",
+            "nullable": true
+          },
+          "auditId": {
+            "type": "string",
+            "description": "Mijoz tarixi yozuvining IDsi"
+          },
+          "customerId": {
+            "type": "string",
+            "description": "Mijozning MongoDB IDsi"
+          },
+          "mijoz_id": {
+            "type": "integer",
+            "description": "GET /customers/{mijoz_id} orqali ochish uchun mijoz raqami"
+          },
+          "customerName": {
+            "type": "string",
+            "nullable": true
+          },
+          "phoneNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "productName": {
+            "type": "string",
+            "nullable": true
+          },
+          "totalPrice": {
+            "type": "integer",
+            "nullable": true
+          },
+          "termMonths": {
+            "type": "integer",
+            "nullable": true
+          },
+          "changedFields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Faqat ozgargan maydonlar nomlari; yaratishda []"
+          }
+        }
+      },
+      "CustomerNotifications": {
+        "type": "object",
+        "required": [
+          "notifications",
+          "total",
+          "unreadCount",
+          "page",
+          "limit"
+        ],
+        "properties": {
+          "notifications": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomerNotification"
+            }
+          },
+          "total": {
+            "type": "integer"
+          },
+          "unreadCount": {
+            "type": "integer"
+          },
+          "page": {
+            "type": "integer"
+          },
+          "limit": {
+            "type": "integer"
+          }
+        }
+      },
       "RegionNotification": {
         "type": "object",
         "required": [

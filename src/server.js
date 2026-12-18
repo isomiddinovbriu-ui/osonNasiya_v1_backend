@@ -34,6 +34,7 @@ async function start() {
     const paymentEditNotifications = client.db().collection('payment_edit_notifications');
     const productNotifications = client.db().collection('product_notifications');
     const regionNotifications = client.db().collection('region_notifications');
+    const customerNotifications = client.db().collection('customer_notifications');
     const dailyPlans = client.db().collection('daily_plans');
     const auditLogs = client.db().collection('audit_logs');
     const paymentApps = client.db().collection('payment_apps');
@@ -83,6 +84,9 @@ async function start() {
     await regionNotifications.createIndex({ organizationId: 1, recipientId: 1, createdAt: -1, _id: -1 });
     await regionNotifications.createIndex({ organizationId: 1, recipientId: 1, is_read: 1, createdAt: -1, _id: -1 });
     await regionNotifications.createIndex({ organizationId: 1, auditId: 1, recipientId: 1 }, { unique: true });
+    await customerNotifications.createIndex({ organizationId: 1, recipientId: 1, createdAt: -1, _id: -1 });
+    await customerNotifications.createIndex({ organizationId: 1, recipientId: 1, is_read: 1, createdAt: -1, _id: -1 });
+    await customerNotifications.createIndex({ organizationId: 1, auditId: 1, recipientId: 1 }, { unique: true });
     await migratePayments(customers, payments);
     await backfillPaymentAllocations(customers, payments);
     await seedPaymentApps(paymentApps);
@@ -104,6 +108,7 @@ async function start() {
       paymentEditNotifications,
       productNotifications,
       regionNotifications,
+      customerNotifications,
       dailyPlans,
       auditLogs,
       paymentApps,

@@ -73,6 +73,16 @@ Xodim yaratish:
 
 Tashkilotni bloklash: `{"status":"blocked","reason":"Shartnoma to'xtatilgan"}`. Sabab 1-500 belgi. Faollashtirish: `{"status":"active"}`. Bloklash barcha eski sessiyalarni bekor qiladi; qayta faollashtirilgandan keyin ham yangi login talab qilinadi.
 
+## Mijoz amallari haqidagi bildirishnomalar
+
+Mijozlar uchun `GET /notifications/customers?page=1&limit=20&is_read=false`, `PATCH /notifications/customers/:id/read` va `PATCH /notifications/customers/read-all` mavjud. Ro'yxat `notifications`, `total`, `unreadCount`, `page`, `limit` qaytaradi; `is_read` ixtiyoriy, limit 1–100. Read-all faqat shu foydalanuvchining tanlangan rolidagi mijoz xabarlarini o'qilgan qiladi, mahsulot va hudud xabarlariga ta'sir qilmaydi.
+
+`POST /customers` uchun `customer.created`, `PATCH /customers/:mijoz_id` uchun `customer.updated`, `PATCH /customers/:mijoz_id/terms` uchun `customer.terms_updated` yoziladi. O'zgarmagan yoki rad etilgan so'rov xabar yaratmaydi. To'lov amallari bu ro'yxatga kirmaydi. Mijoz so'rovlariga qo'shimcha key talab qilinmaydi.
+
+Xabar tashkilot boshlig'i va barcha faol xodimlarga, jumladan amalni bajargan odamga beriladi. Har bir odamning har bir rolida o'qilgan holat mustaqil. Xabarda `id`, `type`, `customerId` (MongoDB ID), `mijoz_id` (mijoz tafsilotini ochish raqami), `customerName`, `phoneNumber`, `productName`, `regionId`, `totalPrice`, `termMonths`, `changedFields`, `auditId`, `actorId`, `actorName`, `actorRole`, `createdAt`, `recipientRole`, `is_read`, `readAt` bor. `changedFields` faqat o'zgargan maydonlar nomlari; yaratishda `[]`. `GET /customers/{mijoz_id}` orqali mijoz ochiladi; ushbu API uchun odatdagi rol ruxsatlari amal qiladi.
+
+Yangi xodim yaratilganda eski mijoz auditlaridan xabarlar cron ishlatmasdan biriktiriladi. Yangi hodisalar amal paytidagi ma'lumotlarni saqlaydi. Avvalgi auditda to'liq ma'lumotlar saqlanmagan bo'lsa, mijozning mavjud ma'lumotlari ishlatiladi; topilmagan maydonlar `null`. Mavjud foydalanuvchilarning o'qilgan holati o'zgarmaydi. Xabar yozish xato bersa, mijoz amali, audit va qisman yozilgan xabarlar mavjud rollback mexanizmi orqali qaytariladi. Server `customer_notifications` collectioni va indekslarini tayyorlaydi. Tekshirish: `npm run test:customer-notifications`.
+
 ## Hudud amallari haqidagi bildirishnomalar
 
 - `GET /notifications/regions?page=1&limit=20&is_read=false` — joriy foydalanuvchi va tanlangan rol uchun ro'yxat, `total`, `unreadCount`, `page`, `limit`. `is_read` yuborilmasa barchasi; limit 1–100.
