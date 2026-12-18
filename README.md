@@ -69,15 +69,19 @@ Tashkilotni bloklash: `{"status":"blocked","reason":"Shartnoma to'xtatilgan"}`. 
 
 ## Mahsulot yaratilgani haqidagi bildirishnomalar
 
-Yangi mahsulot yaratilganda shu tashkilotdagi mavjud xodimlar va boshliq uchun `product.created` bildirishnomasi saqlanadi. Mahsulotni yaratgan foydalanuvchi ham oladi; o'chirilgan xodimlarga yuborilmaydi. Keyin yaratilgan xodimlarga eski bildirishnomalar tarqatilmaydi. Kategoriya yaratish yoki mahsulotni tahrirlash yangi bildirishnoma yaratmaydi.
+Yangi mahsulot yaratilganda shu tashkilotdagi mavjud xodimlar va boshliq uchun `product.created` bildirishnomasi saqlanadi. Mahsulotni yaratgan foydalanuvchi ham oladi; o'chirilgan xodimlarga yuborilmaydi. Yangi xodim yaratilganda shu tashkilotning oldingi mahsulot bildirishnomalari ham darhol unga biriktiriladi. Cron talab qilinmaydi. Kategoriya yaratish yoki mahsulotni tahrirlash yangi bildirishnoma yaratmaydi.
+
+Tarixiy bildirishnomalar asl mahsulot nomi, yaratuvchisi va yaratilgan vaqtini saqlaydi; o'chirilgan mahsulotning saqlanib qolgan xabari ham yangi xodimga beriladi. Bildirishnoma tizimidan oldingi, katalogda mavjud mahsulot uchun uning saqlangan ma'lumotlaridan xabar yaratiladi. Yangi xodimning barcha rollarida holat o'qilmagan boshlanadi. Mavjud xodimlarning o'qilgan holati o'zgarmaydi. Mahsulot bilan xodim bir paytda yaratilganda ham bir foydalanuvchiga bitta mahsulot xabari saqlanadi. Tarixni biriktirish xato bersa, yangi xodim va unga qisman yozilgan xabarlar rollback qilinadi.
 
 - `GET /notifications/products?page=1&limit=20` — shaxsiy ro'yxat, `total` va `unreadCount`. `is_read=false` faqat o'qilmaganlarni, `is_read=true` o'qilganlarni qaytaradi; limit 1–100. `unreadCount` sahifa va filtrdan qat'i nazar barcha o'qilmaganlar soni.
 - `PATCH /notifications/products/:id/read` — bittasini o'qilgan qiladi, `notification.is_read: true` va `readAt` qaytaradi. Takroriy so'rov dastlabki `readAt` ni saqlaydi.
-- `PATCH /notifications/products/read-all` — faqat joriy foydalanuvchining o'qilmaganlarini yangilaydi va `markedCount` qaytaradi.
+- `PATCH /notifications/products/read-all` — faqat joriy foydalanuvchining tanlangan rolidagi o'qilmaganlarini yangilaydi va `markedCount` qaytaradi.
 
-Har bir foydalanuvchining o'qilgan holati mustaqil. Boshqa foydalanuvchi yoki tashkilot bildirishnomasini o'qildi deb belgilash `404` qaytaradi. Xodim rol tanlagan token bilan murojaat qiladi; uchala ish rolida ham o'z bildirishnomalarini ko'ra oladi. Ilova shu API orqali bildirishnomalarni va o'qilmaganlar belgisini yangilaydi.
+Har bir foydalanuvchining har bir ish roli uchun o'qilgan holati mustaqil. Ali sotuvchi sifatida o'qisa, Alining yig'uvchi va product_creator rollarida hamda Valining barcha rollarida o'qilmagan qoladi. `is_read`, `readAt`, `unreadCount` va o'qilgan/o'qilmagan filtrlar tokendagi tanlangan rolga tegishli. Javobdagi `recipientRole` shu rolni bildiradi; boshliq uchun `org_admin`. Frontend rol yubormaydi: backend uni autentifikatsiyadan oladi. Rol almashtirilganda frontend ro'yxat va hisoblagichni yangi token bilan qayta olishi kerak. Bildirishnoma `id`si rollar orasida bir xil qoladi; frontend keshi foydalanuvchi va rol bo'yicha ajratiladi. Boshqa foydalanuvchi yoki tashkilot bildirishnomasini o'qildi qilish `404` qaytaradi.
 
 Bildirishnomada mahsulot IDsi, `universalId`, nomi, sarlavhasi, yaratuvchi va vaqt saqlanadi. Mahsulot keyinchalik o'chirilsa ham bildirishnoma tarixi qoladi; mahsulotni ochish APIi `404` qaytarishi mumkin. Mahsulot yaratishdagi bildirishnoma yozuvi xato bersa, mahsulot va qisman yozilgan bildirishnomalar mavjud rollback mexanizmi orqali qaytariladi.
+
+Eski bildirishnomalarda xodim qaysi rolda o'qigani saqlanmagan. Shu sabab ular har bir ish rolida dastlab o'qilmagan hisoblanadi va o'qilgach o'sha rolning holati saqlanadi. Boshliqning avvalgi o'qilgan holati saqlanadi. Bazani ko'chirish yoki bildirishnomalarni qayta yaratish talab qilinmaydi.
 
 ## Login va sessiya
 

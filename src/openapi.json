@@ -2930,7 +2930,7 @@
           "Notifications"
         ],
         "summary": "Mahsulot yaratilgani haqidagi shaxsiy bildirishnomalar",
-        "description": "Yangi mahsulot yaratilganda shu tashkilotdagi mavjud, faol xodimlar va boshliq uchun alohida bildirishnoma saqlanadi, yaratuvchi ham oladi. Har kim faqat o'z bildirishnomalarini ko'radi. O'qilgan holati foydalanuvchi uchun alohida. Ilova ushbu API orqali ro'yxat va unreadCount ni oladi. Xodim ish rolini tanlagan bo'lishi kerak.",
+        "description": "Yangi mahsulot uchun shaxsiy bildirishnomalar. Har bir foydalanuvchining har bir ish roli uchun o'qilgan holati alohida. is_read, readAt, unreadCount va filtrlar tokendagi activeMode ga tegishli; boshliq uchun org_admin. recipientRole javobda shu rolni ko'rsatadi. Rol almashtirilganda ro'yxat yangi token bilan qayta olinadi; bildirishnoma idsi bir xil qoladi. Eski xodim bildirishnomalari har bir rolda dastlab o'qilmagan hisoblanadi; boshliqning avvalgi holati saqlanadi. Yangi xodim yaratilganda tashkilotning oldingi mahsulot xabarlari ham cron ishlatmasdan biriktiriladi. Asl xabar sanasi saqlanadi; yangi xodimning barcha rollarida o'qilmagan boshlanadi. Mavjud foydalanuvchilarning holati saqlanadi.",
         "security": [
           {
             "bearerAuth": []
@@ -2999,7 +2999,7 @@
             "bearerAuth": []
           }
         ],
-        "description": "Faqat joriy foydalanuvchining o'qilmaganlari yangilanadi. Takroriy so'rovda markedCount: 0.",
+        "description": "Faqat joriy foydalanuvchining tanlangan rolidagi o'qilmaganlar yangilanadi. Boshqa rollar va foydalanuvchilarga ta'sir qilmaydi. Takroriy so'rovda markedCount: 0.",
         "responses": {
           "200": {
             "description": "Yangilangan bildirishnomalar soni",
@@ -3040,7 +3040,7 @@
             "bearerAuth": []
           }
         ],
-        "description": "Boshqa foydalanuvchi yoki tashkilot bildirishnomasi uchun 404. Takroriy so'rovda dastlabki readAt saqlanadi.",
+        "description": "Faqat tokendan olingan rol uchun o'qilgan qilinadi. Rol body yoki query orqali tanlanmaydi. Boshqa foydalanuvchi yoki tashkilot uchun 404. Takroriy so'rovda shu rolning dastlabki readAt vaqti saqlanadi.",
         "parameters": [
           {
             "name": "id",
@@ -4726,9 +4726,15 @@
           "actorRole",
           "createdAt",
           "is_read",
-          "readAt"
+          "readAt",
+          "recipientRole"
         ],
         "properties": {
+          "recipientRole": {
+            "type": "string",
+            "enum": ["org_admin", "sotuvchi", "yiguvchi", "product_creator"],
+            "description": "Holati qaytarilgan rol; backend tokendan aniqlaydi."
+          },
           "id": {
             "type": "string"
           },
@@ -5083,7 +5089,7 @@
             "maxLength": 1000
           }
         },
-        "description": "Faqat org_admin yaratadi. Uchala xodim vakolati avtomatik beriladi; role yoki roles yuborilmaydi."
+        "description": "Faqat org_admin yaratadi. Uchala xodim vakolati avtomatik beriladi; role yoki roles yuborilmaydi. Yangi xodim yaratilganda tashkilotning oldingi mahsulot xabarlari ham cron ishlatmasdan biriktiriladi. Asl xabar sanasi saqlanadi; yangi xodimning barcha rollarida o'qilmagan boshlanadi. Mavjud foydalanuvchilarning holati saqlanadi."
       },
       "UpdateUserRequest": {
         "type": "object",

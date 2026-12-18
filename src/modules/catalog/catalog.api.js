@@ -4,6 +4,7 @@ const multer = require('multer');
 const { ObjectId } = require('mongodb');
 const { nextProductUniversalId } = require('./product-id.service');
 const { withRollback } = require('../customers/rollback');
+const { ensureProductNotification } = require('../notifications/product-notifications.service');
 
 const MAX_IMAGES = 10;
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
@@ -151,25 +152,27 @@ function registerCatalogRoutes(app, { authenticate, productCategories: categorie
       if (!category) return res.status(404).json({ message: 'Mahsulot bo‘limi topilmadi.' });
       const document = { _id: new ObjectId(), name: name.trim(), title: title.trim(), categoryId: category._id,
         originalPrice, minSellingPrice, warrantyMonths, images: [],
+        createdByName: res.locals.currentUser.name ?? res.locals.currentUser.login ?? null,
+        createdByRole: res.locals.currentUser.activeMode ?? res.locals.currentUser.role,
         createdBy: res.locals.currentUser._id, createdAt: new Date(now()) };
       document.universalId = await nextProductUniversalId(counters, document.createdAt);
-      const recipients = await users.find({ role: { $in: ['org_admin', 'employee'] }, deletedAt: { $exists: false } })
-        .project({ _id: 1 }).toArray();
       const actor = res.locals.currentUser;
       await withRollback(async (step) => {
         await step(() => products.insertOne(document), async () => {
-          // insertMany can partially succeed; remove these rows before rolling back the product.
+          // Fan-out can partially succeed; remove these rows before rolling back the product.
           await productNotifications.deleteMany({ productId: document._id });
           return products.deleteOne({ _id: document._id });
         });
-        if (recipients.length) await productNotifications.insertMany(recipients.map((recipient) => ({
-          _id: new ObjectId(), recipientId: recipient._id, type: 'product.created',
+        // Read recipients after inserting the product: employee backfill can then
+        // see this product even if this recipient query misses a concurrent user.
+        const recipients = users.find({ role: { $in: ['org_admin', 'employee'] }, deletedAt: { $exists: false } })
+          .project({ _id: 1 });
+        for await (const recipient of recipients) await ensureProductNotification(productNotifications, recipient._id, {
           productId: document._id, universalId: document.universalId,
           productName: document.name, productTitle: document.title,
           actorId: actor._id, actorName: actor.name ?? actor.login ?? null,
           actorRole: actor.activeMode ?? actor.role, createdAt: document.createdAt,
-          is_read: false, readAt: null,
-        })));
+        });
       }, logger);
       return res.status(201).json({ product: publicProduct(document) });
     } catch (error) { return fail(res, error, 'Mahsulot yaratishda xatolik:'); }

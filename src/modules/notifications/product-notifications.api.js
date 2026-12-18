@@ -1,21 +1,35 @@
 const { ObjectId } = require('mongodb');
+const { STAFF_ROLES } = require('../../constants/roles');
 
-function publicProductNotification(row) {
+function publicProductNotification(row, role) {
+  const readAt = role === 'org_admin' ? row.readAt : row.readByRole?.[role] ?? null;
   return {
     id: row._id.toString(), type: row.type,
     productId: row.productId.toString(), universalId: row.universalId,
     productName: row.productName, productTitle: row.productTitle,
     actorId: row.actorId.toString(), actorName: row.actorName,
     actorRole: row.actorRole, createdAt: row.createdAt,
-    is_read: row.is_read, readAt: row.readAt,
+    recipientRole: role,
+    is_read: role === 'org_admin' ? row.is_read : readAt !== null, readAt,
   };
+}
+
+function readFilter(role, isRead) {
+  return role === 'org_admin' ? { is_read: isRead } : { [`readByRole.${role}`]: { $exists: isRead } };
+}
+
+function readUpdate(role, date) {
+  return { $set: role === 'org_admin' ? { is_read: true, readAt: date } : { [`readByRole.${role}`]: date } };
 }
 
 function registerProductNotificationRoutes(app, { authenticate, productNotifications, now }) {
   function recipient(_req, res, next) {
-    if (!['org_admin', 'employee'].includes(res.locals.currentUser.role)) {
+    const user = res.locals.currentUser;
+    const role = user.role === 'org_admin' ? 'org_admin' : user.activeMode;
+    if (user.role !== 'org_admin' && (user.role !== 'employee' || !STAFF_ROLES.has(role) || !user.roles?.includes(role))) {
       return res.status(403).json({ message: 'Bu bildirishnomalar tashkilot foydalanuvchilari uchun.' });
     }
+    res.locals.notificationRole = role;
     res.set('Cache-Control', 'no-store');
     next();
   }
@@ -31,20 +45,22 @@ function registerProductNotificationRoutes(app, { authenticate, productNotificat
       return res.status(400).json({ message: 'page, limit yoki is_read noto‘g‘ri.' });
     }
     const own = { recipientId: res.locals.currentUser._id };
-    const filter = { ...own, ...(is_read !== undefined && { is_read: is_read === 'true' }) };
+    const role = res.locals.notificationRole;
+    const filter = { ...own, ...(is_read !== undefined && readFilter(role, is_read === 'true')) };
     const [total, unreadCount, rows] = await Promise.all([
       productNotifications.countDocuments(filter),
-      productNotifications.countDocuments({ ...own, is_read: false }),
+      productNotifications.countDocuments({ ...own, ...readFilter(role, false) }),
       productNotifications.find(filter).sort({ createdAt: -1, _id: -1 })
         .skip((Number(page) - 1) * Number(limit)).limit(Number(limit)).toArray(),
     ]);
-    return res.json({ notifications: rows.map(publicProductNotification), total, unreadCount,
+    return res.json({ notifications: rows.map((row) => publicProductNotification(row, role)), total, unreadCount,
       page: Number(page), limit: Number(limit) });
   });
 
   app.patch('/notifications/products/read-all', authenticate, recipient, async (_req, res) => {
-    const result = await productNotifications.updateMany({ recipientId: res.locals.currentUser._id, is_read: false },
-      { $set: { is_read: true, readAt: new Date(now()) } });
+    const role = res.locals.notificationRole;
+    const result = await productNotifications.updateMany({ recipientId: res.locals.currentUser._id, ...readFilter(role, false) },
+      readUpdate(role, new Date(now())));
     return res.json({ markedCount: result.modifiedCount });
   });
 
@@ -53,11 +69,12 @@ function registerProductNotificationRoutes(app, { authenticate, productNotificat
       return res.status(400).json({ message: 'Bildirishnoma ID noto‘g‘ri.' });
     }
     const own = { _id: new ObjectId(req.params.id), recipientId: res.locals.currentUser._id };
-    const row = await productNotifications.findOneAndUpdate({ ...own, is_read: false },
-      { $set: { is_read: true, readAt: new Date(now()) } }, { returnDocument: 'after' }) ||
+    const role = res.locals.notificationRole;
+    const row = await productNotifications.findOneAndUpdate({ ...own, ...readFilter(role, false) },
+      readUpdate(role, new Date(now())), { returnDocument: 'after' }) ||
       await productNotifications.findOne(own);
     if (!row) return res.status(404).json({ message: 'Bildirishnoma topilmadi.' });
-    return res.json({ notification: publicProductNotification(row) });
+    return res.json({ notification: publicProductNotification(row, role) });
   });
 }
 

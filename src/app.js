@@ -74,7 +74,7 @@ function createApp({ organizations, users, loginRequests, refreshSessions, regio
     paymentEditNotifications, productNotifications, dailyPlans, auditLogs, productCategories, products] =
     [users, regions, customers, contacts, payments, paymentRequests, paymentVoidRequests,
       paymentEditNotifications, productNotifications, dailyPlans, auditLogs, productCategories, products].map(scopedCollection);
-  registerUserRoutes(app, { users, customers, authenticate, requireOrgAdmin, imageStorage, logger, now });
+  registerUserRoutes(app, { users, customers, products, productNotifications, authenticate, requireOrgAdmin, imageStorage, logger, now });
   registerRegionRoutes(app, { regions, customers, dailyPlans, authenticate, logger, now });
   registerCustomerRoutes(app, { authenticate, users, customers, payments, paymentApps, paymentRequests, paymentVoidRequests, paymentEditNotifications, dailyPlans, auditLogs, counters, regions, productCategories, products, jwtSecret, logger, now });
   if (contacts) registerContactRoutes(app, { authenticate, customers, contacts, payments, logger, now });

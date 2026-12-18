@@ -5,6 +5,8 @@ const { ObjectId } = require('mongodb');
 const { STAFF_ROLES } = require('../../constants/roles');
 const { normalizePhone, validPassword } = require('../auth/phone');
 const { publicUser } = require('./users.presenter');
+const { withRollback } = require('../customers/rollback');
+const { backfillProductNotifications } = require('../notifications/product-notifications.service');
 
 const uploadAvatar = multer({ storage: multer.memoryStorage(), limits: { files: 1, fileSize: 5 * 1024 * 1024 } });
 
@@ -15,7 +17,7 @@ function imageType(buffer) {
   return null;
 }
 
-function registerUserRoutes(app, { users, customers, authenticate, requireOrgAdmin, imageStorage, logger, now }) {
+function registerUserRoutes(app, { users, customers, products, productNotifications, authenticate, requireOrgAdmin, imageStorage, logger, now }) {
   const activeStaff = { role: 'employee', deletedAt: { $exists: false } };
   app.post('/users', authenticate, requireOrgAdmin, async (req, res) => {
     const phoneNumber = normalizePhone(req.body?.phoneNumber);
@@ -38,6 +40,7 @@ function registerUserRoutes(app, { users, customers, authenticate, requireOrgAdm
           : 'Bu telefon allaqachon mavjud.' });
       }
       const document = {
+        _id: new ObjectId(),
         phoneNumber,
         passwordHash: await bcrypt.hash(password, 12),
         plainPassword: password,
@@ -49,8 +52,16 @@ function registerUserRoutes(app, { users, customers, authenticate, requireOrgAdm
         createdAt: new Date(now()),
         createdBy: res.locals.currentUser._id,
       };
-      const result = await users.insertOne(document);
-      return res.status(201).json({ user: publicUser({ ...document, _id: result.insertedId }) });
+      await withRollback(async (step) => {
+        await step(() => users.insertOne(document), async () => {
+          if (productNotifications) await productNotifications.deleteMany({ recipientId: document._id });
+          return users.deleteOne({ _id: document._id });
+        });
+        if (productNotifications && products) await backfillProductNotifications({
+          recipientId: document._id, productNotifications, products, users,
+        });
+      }, logger);
+      return res.status(201).json({ user: publicUser(document) });
     } catch (error) {
       if (error.code === 11000) {
         return res.status(409).json({ message: 'Bu telefon allaqachon mavjud.' });
