@@ -15,7 +15,7 @@
     { "name": "Contacts", "description": "Aloqa tarixi, keyingi aloqalar va to'lov va'dalari" },
     { "name": "Collections", "description": "Yig'uvchilarning kunlik hudud rejalari va ish ro'yxati" },
     { "name": "Payments", "description": "Mijoz to'lovlari" },
-    { "name": "Notifications", "description": "To'lov tahriri va oylik to'lov bildirishnomalari" },
+    { "name": "Notifications", "description": "Mahsulot yaratish, to'lov tahriri va oylik to'lov bildirishnomalari" },
     { "name": "Reports", "description": "Tushum, savdo, qarz va CSV eksport; oylik qarz hisobotlari barcha tizim xodimlariga, qolganlari faqat org_admin ga" },
     { "name": "Dashboard", "description": "Xodim savdosi va shaxsan qabul qilgan to'lovlar statistikasi" },
     { "name": "Catalog", "description": "Mahsulot guruhlari, bo'limlari va mahsulotlar" }
@@ -2924,6 +2924,165 @@
         }
       }
     },
+    "/notifications/products": {
+      "get": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Mahsulot yaratilgani haqidagi shaxsiy bildirishnomalar",
+        "description": "Yangi mahsulot yaratilganda shu tashkilotdagi mavjud, faol xodimlar va boshliq uchun alohida bildirishnoma saqlanadi, yaratuvchi ham oladi. Har kim faqat o'z bildirishnomalarini ko'radi. O'qilgan holati foydalanuvchi uchun alohida. Ilova ushbu API orqali ro'yxat va unreadCount ni oladi. Xodim ish rolini tanlagan bo'lishi kerak.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "is_read",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            },
+            "description": "false: o'qilmaganlar; true: o'qilganlar. Berilmasa barchasi."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Shaxsiy ro'yxat; unreadCount barcha o'qilmagan bildirishnomalar soni",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductNotifications"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/notifications/products/read-all": {
+      "patch": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "O'zining barcha mahsulot bildirishnomalarini o'qilgan qilish",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Faqat joriy foydalanuvchining o'qilmaganlari yangilanadi. Takroriy so'rovda markedCount: 0.",
+        "responses": {
+          "200": {
+            "description": "Yangilangan bildirishnomalar soni",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "markedCount"
+                  ],
+                  "properties": {
+                    "markedCount": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/notifications/products/{id}/read": {
+      "patch": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Bitta mahsulot bildirishnomasini o'qilgan qilish",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "description": "Boshqa foydalanuvchi yoki tashkilot bildirishnomasi uchun 404. Takroriy so'rovda dastlabki readAt saqlanadi.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{24}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bildirishnoma",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "notification": {
+                      "$ref": "#/components/schemas/ProductNotification"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "Bildirishnoma topilmadi"
+          }
+        }
+      }
+    },
     "/notifications/payment-edits": {
       "get": {
         "tags": [
@@ -4553,6 +4712,102 @@
             }
           }
         },
+      "ProductNotification": {
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "productId",
+          "universalId",
+          "productName",
+          "productTitle",
+          "actorId",
+          "actorName",
+          "actorRole",
+          "createdAt",
+          "is_read",
+          "readAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "product.created"
+            ]
+          },
+          "productId": {
+            "type": "string"
+          },
+          "universalId": {
+            "type": "string"
+          },
+          "productName": {
+            "type": "string"
+          },
+          "productTitle": {
+            "type": "string"
+          },
+          "actorId": {
+            "type": "string"
+          },
+          "actorName": {
+            "type": "string",
+            "nullable": true
+          },
+          "actorRole": {
+            "type": "string",
+            "enum": [
+              "org_admin",
+              "product_creator"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "is_read": {
+            "type": "boolean"
+          },
+          "readAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "ProductNotifications": {
+        "type": "object",
+        "required": [
+          "notifications",
+          "total",
+          "unreadCount",
+          "page",
+          "limit"
+        ],
+        "properties": {
+          "notifications": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProductNotification"
+            }
+          },
+          "total": {
+            "type": "integer"
+          },
+          "unreadCount": {
+            "type": "integer"
+          },
+          "page": {
+            "type": "integer"
+          },
+          "limit": {
+            "type": "integer"
+          }
+        }
+      },
       "PaymentEditNotification": { "type": "object", "required": ["id", "type", "paymentId", "customerId", "mijoz_id", "customerName", "actorId", "actorName", "actorRole", "createdAt", "auditId", "is_read", "readAt"], "properties": { "id": { "type": "string" }, "type": { "type": "string", "enum": ["payment.updated"] }, "paymentId": { "type": "string" }, "customerId": { "type": "string" }, "mijoz_id": { "type": "integer" }, "customerName": { "type": "string", "nullable": true }, "actorId": { "type": "string" }, "actorName": { "type": "string", "nullable": true }, "actorRole": { "type": "string", "enum": ["sotuvchi", "yiguvchi"] }, "createdAt": { "type": "string", "format": "date-time" }, "auditId": { "type": "string", "description": "O'zgarish tafsilotlarini /customers/{mijoz_id}/audit orqali olish mumkin" }, "is_read": { "type": "boolean" }, "readAt": { "type": "string", "format": "date-time", "nullable": true } } },
       "DashboardPeriod": { "type": "object", "required": ["dueRemainingAmount", "dueCustomerCount", "paidAmount", "paidCustomerCount", "initialPaidAmount", "initialPaidCustomerCount", "otherMonthPaidAmount", "otherMonthPaidCustomerCount", "unassignedPaidAmount", "unassignedPaidCustomerCount"], "properties": { "dueRemainingAmount": { "type": "integer", "description": "Shu oy muddati kelgan oylik ulushning joriy qoplanmagan qismi" }, "dueCustomerCount": { "type": "integer" }, "paidAmount": { "type": "integer", "description": "Davrda qabul qilingan, forMonth davr oyiga teng bo'lgan bo'lib to'lovlar" }, "paidCustomerCount": { "type": "integer" }, "initialPaidAmount": { "type": "integer", "description": "Davrda qabul qilingan boshlang'ich to'lovlar" }, "initialPaidCustomerCount": { "type": "integer" }, "otherMonthPaidAmount": { "type": "integer", "description": "Davrda qabul qilingan, forMonth boshqa oy bo'lgan bo'lib to'lovlar" }, "otherMonthPaidCustomerCount": { "type": "integer" }, "unassignedPaidAmount": { "type": "integer", "description": "Davrda qabul qilingan, forMonth belgilanmagan bo'lib to'lovlar" }, "unassignedPaidCustomerCount": { "type": "integer" } } },
       "DashboardSales": { "type": "object", "required": ["scope", "asOfDate", "timezone", "soldAmount", "salesCount", "fullyPaidCount", "remainingAmount", "remainingCustomerCount", "month", "today"], "properties": { "scope": { "type": "string", "enum": ["all", "me", "filtered"] }, "asOfDate": { "type": "string", "format": "date" }, "timezone": { "type": "string", "enum": ["Asia/Tashkent"] }, "soldAmount": { "type": "integer" }, "salesCount": { "type": "integer" }, "fullyPaidCount": { "type": "integer" }, "remainingAmount": { "type": "integer" }, "remainingCustomerCount": { "type": "integer" }, "month": { "allOf": [{ "$ref": "#/components/schemas/DashboardPeriod" }, { "type": "object", "required": ["month"], "properties": { "month": { "type": "string" } } }] }, "today": { "allOf": [{ "$ref": "#/components/schemas/DashboardPeriod" }, { "type": "object", "required": ["date"], "properties": { "date": { "type": "string", "format": "date" } } }] } } },

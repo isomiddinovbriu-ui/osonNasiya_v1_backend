@@ -13,6 +13,7 @@ const { registerCatalogRoutes } = require('./modules/catalog/catalog.api');
 const { registerPaymentRoutes } = require('./modules/payments/payments.api');
 const { registerPaymentEditNotificationRoutes } = require('./modules/payments/payment-edit-notifications.api');
 const { registerMonthlyPaymentNotificationRoutes } = require('./modules/notifications/monthly-payment.api');
+const { registerProductNotificationRoutes } = require('./modules/notifications/product-notifications.api');
 const { registerVoidRequestRoutes } = require('./modules/payments/void-requests.api');
 const { registerReportRoutes } = require('./modules/reports/reports.api');
 const { registerDashboardRoutes } = require('./modules/dashboard/dashboard.api');
@@ -40,7 +41,7 @@ const docsHtml = `<!doctype html>
 </body>
 </html>`;
 
-function createApp({ organizations, users, loginRequests, refreshSessions, regions, customers, contacts, payments, paymentApps, paymentRequests, paymentVoidRequests, paymentEditNotifications, dailyPlans, auditLogs, counters, productCategories, products, imageStorage, jwtSecret, logger = console, now = Date.now }) {
+function createApp({ organizations, users, loginRequests, refreshSessions, regions, customers, contacts, payments, paymentApps, paymentRequests, paymentVoidRequests, paymentEditNotifications, productNotifications, dailyPlans, auditLogs, counters, productCategories, products, imageStorage, jwtSecret, logger = console, now = Date.now }) {
   if (!organizations) throw new Error('organizations collection kerak.');
   if (!users || !loginRequests || !refreshSessions || !regions || !customers || !payments || !paymentApps || !paymentRequests || !auditLogs || !jwtSecret) throw new Error('users, loginRequests, refreshSessions, regions, customers, payments, paymentApps, paymentRequests, auditLogs va jwtSecret kerak.');
 
@@ -70,9 +71,9 @@ function createApp({ organizations, users, loginRequests, refreshSessions, regio
   // Authentication and organization management use global identity repositories.
   // Every business repository is scoped by the authenticated organization.
   [users, regions, customers, contacts, payments, paymentRequests, paymentVoidRequests,
-    paymentEditNotifications, dailyPlans, auditLogs, productCategories, products] =
+    paymentEditNotifications, productNotifications, dailyPlans, auditLogs, productCategories, products] =
     [users, regions, customers, contacts, payments, paymentRequests, paymentVoidRequests,
-      paymentEditNotifications, dailyPlans, auditLogs, productCategories, products].map(scopedCollection);
+      paymentEditNotifications, productNotifications, dailyPlans, auditLogs, productCategories, products].map(scopedCollection);
   registerUserRoutes(app, { users, customers, authenticate, requireOrgAdmin, imageStorage, logger, now });
   registerRegionRoutes(app, { regions, customers, dailyPlans, authenticate, logger, now });
   registerCustomerRoutes(app, { authenticate, users, customers, payments, paymentApps, paymentRequests, paymentVoidRequests, paymentEditNotifications, dailyPlans, auditLogs, counters, regions, productCategories, products, jwtSecret, logger, now });
@@ -82,11 +83,13 @@ function createApp({ organizations, users, loginRequests, refreshSessions, regio
   registerPaymentRoutes(app, { authenticate, paymentApps, logger });
   if (paymentEditNotifications) registerPaymentEditNotificationRoutes(app, { authenticate, requireSuperAdmin: requireOrgAdmin, paymentEditNotifications, logger, now });
   registerMonthlyPaymentNotificationRoutes(app, { authenticate, customers, payments, logger, now });
+  if (productNotifications) registerProductNotificationRoutes(app, { authenticate, productNotifications, now });
   if (paymentVoidRequests && dailyPlans) registerVoidRequestRoutes(app, { authenticate, paymentVoidRequests, payments, dailyPlans, logger, now });
   registerReportRoutes(app, { authenticate, customers, payments, regions, users, logger, now });
   registerDashboardRoutes(app, { authenticate, customers, payments, logger, now });
   if (productCategories && products && imageStorage) {
-    registerCatalogRoutes(app, { authenticate, productCategories, products, customers, counters, imageStorage, logger, now });
+    if (!productNotifications) throw new Error('productNotifications collection kerak.');
+    registerCatalogRoutes(app, { authenticate, productCategories, products, productNotifications, users, customers, counters, imageStorage, logger, now });
   }
 
   app.use((_req, res) => res.status(404).json({ message: 'Manzil topilmadi.' }));

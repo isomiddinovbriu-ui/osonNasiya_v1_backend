@@ -67,6 +67,18 @@ Xodim yaratish:
 
 Tashkilotni bloklash: `{"status":"blocked","reason":"Shartnoma to'xtatilgan"}`. Sabab 1-500 belgi. Faollashtirish: `{"status":"active"}`. Bloklash barcha eski sessiyalarni bekor qiladi; qayta faollashtirilgandan keyin ham yangi login talab qilinadi.
 
+## Mahsulot yaratilgani haqidagi bildirishnomalar
+
+Yangi mahsulot yaratilganda shu tashkilotdagi mavjud xodimlar va boshliq uchun `product.created` bildirishnomasi saqlanadi. Mahsulotni yaratgan foydalanuvchi ham oladi; o'chirilgan xodimlarga yuborilmaydi. Keyin yaratilgan xodimlarga eski bildirishnomalar tarqatilmaydi. Kategoriya yaratish yoki mahsulotni tahrirlash yangi bildirishnoma yaratmaydi.
+
+- `GET /notifications/products?page=1&limit=20` — shaxsiy ro'yxat, `total` va `unreadCount`. `is_read=false` faqat o'qilmaganlarni, `is_read=true` o'qilganlarni qaytaradi; limit 1–100. `unreadCount` sahifa va filtrdan qat'i nazar barcha o'qilmaganlar soni.
+- `PATCH /notifications/products/:id/read` — bittasini o'qilgan qiladi, `notification.is_read: true` va `readAt` qaytaradi. Takroriy so'rov dastlabki `readAt` ni saqlaydi.
+- `PATCH /notifications/products/read-all` — faqat joriy foydalanuvchining o'qilmaganlarini yangilaydi va `markedCount` qaytaradi.
+
+Har bir foydalanuvchining o'qilgan holati mustaqil. Boshqa foydalanuvchi yoki tashkilot bildirishnomasini o'qildi deb belgilash `404` qaytaradi. Xodim rol tanlagan token bilan murojaat qiladi; uchala ish rolida ham o'z bildirishnomalarini ko'ra oladi. Ilova shu API orqali bildirishnomalarni va o'qilmaganlar belgisini yangilaydi.
+
+Bildirishnomada mahsulot IDsi, `universalId`, nomi, sarlavhasi, yaratuvchi va vaqt saqlanadi. Mahsulot keyinchalik o'chirilsa ham bildirishnoma tarixi qoladi; mahsulotni ochish APIi `404` qaytarishi mumkin. Mahsulot yaratishdagi bildirishnoma yozuvi xato bersa, mahsulot va qisman yozilgan bildirishnomalar mavjud rollback mexanizmi orqali qaytariladi.
+
 ## Login va sessiya
 
 Super admin `{"login":"admin","password":"..."}` yuboradi. Boshliq va xodimlar `{"phoneNumber":"+998901234567","password":"..."}` yuboradi. Telefon butun tizim bo'yicha yagona, 9 xonali mahalliy format ham qabul qilinadi va `+998` formatida saqlanadi. Parol kamida 5 belgi, UTF-8 formatida ko'pi bilan 72 bayt; faqat xesh saqlanadi.

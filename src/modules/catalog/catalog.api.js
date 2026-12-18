@@ -3,6 +3,7 @@ const crypto = require('node:crypto');
 const multer = require('multer');
 const { ObjectId } = require('mongodb');
 const { nextProductUniversalId } = require('./product-id.service');
+const { withRollback } = require('../customers/rollback');
 
 const MAX_IMAGES = 10;
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
@@ -54,7 +55,7 @@ function parseWarrantyMonths(value) {
   return months < 12 && Number.isSafeInteger(total) && total > 0 ? total : null;
 }
 
-function registerCatalogRoutes(app, { authenticate, productCategories: categories, products, customers, counters, imageStorage, logger, now }) {
+function registerCatalogRoutes(app, { authenticate, productCategories: categories, products, productNotifications, users, customers, counters, imageStorage, logger, now }) {
   function editor(_req, res, next) {
     if (!hasAnyRole(res.locals.currentUser, ['product_creator', 'org_admin'])) {
       return res.status(403).json({ message: 'Bu amal uchun product_creator yoki org_admin roli kerak.' });
@@ -148,12 +149,29 @@ function registerCatalogRoutes(app, { authenticate, productCategories: categorie
     try {
       const category = await validLeaf(categoryId);
       if (!category) return res.status(404).json({ message: 'Mahsulot bo‘limi topilmadi.' });
-      const document = { name: name.trim(), title: title.trim(), categoryId: category._id,
+      const document = { _id: new ObjectId(), name: name.trim(), title: title.trim(), categoryId: category._id,
         originalPrice, minSellingPrice, warrantyMonths, images: [],
         createdBy: res.locals.currentUser._id, createdAt: new Date(now()) };
       document.universalId = await nextProductUniversalId(counters, document.createdAt);
-      const result = await products.insertOne(document);
-      return res.status(201).json({ product: publicProduct({ ...document, _id: result.insertedId }) });
+      const recipients = await users.find({ role: { $in: ['org_admin', 'employee'] }, deletedAt: { $exists: false } })
+        .project({ _id: 1 }).toArray();
+      const actor = res.locals.currentUser;
+      await withRollback(async (step) => {
+        await step(() => products.insertOne(document), async () => {
+          // insertMany can partially succeed; remove these rows before rolling back the product.
+          await productNotifications.deleteMany({ productId: document._id });
+          return products.deleteOne({ _id: document._id });
+        });
+        if (recipients.length) await productNotifications.insertMany(recipients.map((recipient) => ({
+          _id: new ObjectId(), recipientId: recipient._id, type: 'product.created',
+          productId: document._id, universalId: document.universalId,
+          productName: document.name, productTitle: document.title,
+          actorId: actor._id, actorName: actor.name ?? actor.login ?? null,
+          actorRole: actor.activeMode ?? actor.role, createdAt: document.createdAt,
+          is_read: false, readAt: null,
+        })));
+      }, logger);
+      return res.status(201).json({ product: publicProduct(document) });
     } catch (error) { return fail(res, error, 'Mahsulot yaratishda xatolik:'); }
   });
 
