@@ -73,6 +73,18 @@ Xodim yaratish:
 
 Tashkilotni bloklash: `{"status":"blocked","reason":"Shartnoma to'xtatilgan"}`. Sabab 1-500 belgi. Faollashtirish: `{"status":"active"}`. Bloklash barcha eski sessiyalarni bekor qiladi; qayta faollashtirilgandan keyin ham yangi login talab qilinadi.
 
+## Hudud amallari haqidagi bildirishnomalar
+
+- `GET /notifications/regions?page=1&limit=20&is_read=false` — joriy foydalanuvchi va tanlangan rol uchun ro'yxat, `total`, `unreadCount`, `page`, `limit`. `is_read` yuborilmasa barchasi; limit 1–100.
+- `PATCH /notifications/regions/:id/read` — bittasini joriy rolda o'qilgan qilish; takroriy so'rov dastlabki `readAt` ni saqlaydi.
+- `PATCH /notifications/regions/read-all` — faqat joriy foydalanuvchining tanlangan rolidagi hudud xabarlarini o'qilgan qilish; `markedCount` qaytadi.
+
+Muvaffaqiyatli `region.created`, `region.updated`, `region.deleted` amallari uchun tashkilot boshlig'i va barcha faol xodimlariga bittadan xabar yoziladi, amalni bajargan xodim ham oladi. Xabarda `id`, `type`, `regionId`, `regionName`, `previousRegionName`, `auditId`, `actorId`, `actorName`, `actorRole`, `createdAt`, `recipientRole`, `is_read`, `readAt` bo'ladi. `previousRegionName` tahrirlashdan oldingi nom; yaratish va o'chirishda `null`. To'liq `before`/`after` faqat yopiq audit APIlarida qoladi. Super admin uchun shaxsiy xabarlar yo'q; u auditni ko'radi.
+
+Har bir odamning har bir roli uchun o'qilgan holat alohida. Mahsulot va hudud xabarlarining hisoblagichlari hamda read-all amallari mustaqil. Rol almashtirilganda yangi token bilan ro'yxat qayta olinadi. Hudud o'chirilganda xabarlar qoladi, hudud tafsiloti esa `404` qaytaradi. Rad etilgan amallar va qiymati o'zgarmagan PATCH yangi xabar yaratmaydi. Hudud create/update/delete so'rovlariga qo'shimcha key kerak emas.
+
+Yangi xodim yaratilganda tashkilotdagi saqlangan hudud auditlaridan tarixiy xabarlar ham cron ishlatmasdan biriktiriladi; barcha rollarda o'qilmagan boshlanadi va asl sana saqlanadi. Audit yozuvi mavjud bo'lmagan eski amallar qayta yaratilmaydi. Xabarni yozish xato bersa, hudud amali, audit va qisman yozilgan xabarlar mavjud rollback mexanizmi orqali qaytariladi. Server `region_notifications` collectioni va indekslarini ishga tushishda tayyorlaydi.
+
 ## Mahsulot yaratilgani haqidagi bildirishnomalar
 
 Yangi mahsulot yaratilganda shu tashkilotdagi mavjud xodimlar va boshliq uchun `product.created` bildirishnomasi saqlanadi. Mahsulotni yaratgan foydalanuvchi ham oladi; o'chirilgan xodimlarga yuborilmaydi. Yangi xodim yaratilganda shu tashkilotning oldingi mahsulot bildirishnomalari ham darhol unga biriktiriladi. Cron talab qilinmaydi. Kategoriya yaratish yoki mahsulotni tahrirlash yangi bildirishnoma yaratmaydi.

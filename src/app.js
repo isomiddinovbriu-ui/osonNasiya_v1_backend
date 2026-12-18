@@ -14,6 +14,7 @@ const { registerPaymentRoutes } = require('./modules/payments/payments.api');
 const { registerPaymentEditNotificationRoutes } = require('./modules/payments/payment-edit-notifications.api');
 const { registerMonthlyPaymentNotificationRoutes } = require('./modules/notifications/monthly-payment.api');
 const { registerProductNotificationRoutes } = require('./modules/notifications/product-notifications.api');
+const { registerRegionNotificationRoutes } = require('./modules/notifications/region-notifications.api');
 const { registerVoidRequestRoutes } = require('./modules/payments/void-requests.api');
 const { registerReportRoutes } = require('./modules/reports/reports.api');
 const { registerDashboardRoutes } = require('./modules/dashboard/dashboard.api');
@@ -41,7 +42,7 @@ const docsHtml = `<!doctype html>
 </body>
 </html>`;
 
-function createApp({ organizations, users, loginRequests, refreshSessions, regions, customers, contacts, payments, paymentApps, paymentRequests, paymentVoidRequests, paymentEditNotifications, productNotifications, dailyPlans, auditLogs, counters, productCategories, products, imageStorage, jwtSecret, logger = console, now = Date.now }) {
+function createApp({ organizations, users, loginRequests, refreshSessions, regions, customers, contacts, payments, paymentApps, paymentRequests, paymentVoidRequests, paymentEditNotifications, productNotifications, regionNotifications, dailyPlans, auditLogs, counters, productCategories, products, imageStorage, jwtSecret, logger = console, now = Date.now }) {
   if (!organizations) throw new Error('organizations collection kerak.');
   if (!users || !loginRequests || !refreshSessions || !regions || !customers || !payments || !paymentApps || !paymentRequests || !auditLogs || !jwtSecret) throw new Error('users, loginRequests, refreshSessions, regions, customers, payments, paymentApps, paymentRequests, auditLogs va jwtSecret kerak.');
 
@@ -71,11 +72,11 @@ function createApp({ organizations, users, loginRequests, refreshSessions, regio
   // Authentication and organization management use global identity repositories.
   // Every business repository is scoped by the authenticated organization.
   [users, regions, customers, contacts, payments, paymentRequests, paymentVoidRequests,
-    paymentEditNotifications, productNotifications, dailyPlans, auditLogs, productCategories, products] =
+    paymentEditNotifications, productNotifications, regionNotifications, dailyPlans, auditLogs, productCategories, products] =
     [users, regions, customers, contacts, payments, paymentRequests, paymentVoidRequests,
-      paymentEditNotifications, productNotifications, dailyPlans, auditLogs, productCategories, products].map(scopedCollection);
-  registerUserRoutes(app, { users, customers, products, productNotifications, authenticate, requireOrgAdmin, imageStorage, logger, now });
-  registerRegionRoutes(app, { regions, customers, dailyPlans, auditLogs, authenticate, requireOrgAdmin, logger, now });
+      paymentEditNotifications, productNotifications, regionNotifications, dailyPlans, auditLogs, productCategories, products].map(scopedCollection);
+  registerUserRoutes(app, { users, customers, products, productNotifications, regionNotifications, auditLogs, authenticate, requireOrgAdmin, imageStorage, logger, now });
+  registerRegionRoutes(app, { regions, customers, dailyPlans, auditLogs, regionNotifications, users, authenticate, requireOrgAdmin, logger, now });
   registerCustomerRoutes(app, { authenticate, users, customers, payments, paymentApps, paymentRequests, paymentVoidRequests, paymentEditNotifications, dailyPlans, auditLogs, counters, regions, productCategories, products, jwtSecret, logger, now });
   if (contacts) registerContactRoutes(app, { authenticate, customers, contacts, payments, logger, now });
   registerWorklistRoutes(app, { authenticate, customers, logger, now });
@@ -84,6 +85,7 @@ function createApp({ organizations, users, loginRequests, refreshSessions, regio
   if (paymentEditNotifications) registerPaymentEditNotificationRoutes(app, { authenticate, requireSuperAdmin: requireOrgAdmin, paymentEditNotifications, logger, now });
   registerMonthlyPaymentNotificationRoutes(app, { authenticate, customers, payments, logger, now });
   if (productNotifications) registerProductNotificationRoutes(app, { authenticate, productNotifications, now });
+  if (regionNotifications) registerRegionNotificationRoutes(app, { authenticate, regionNotifications, now });
   if (paymentVoidRequests && dailyPlans) registerVoidRequestRoutes(app, { authenticate, paymentVoidRequests, payments, dailyPlans, logger, now });
   registerReportRoutes(app, { authenticate, customers, payments, regions, users, logger, now });
   registerDashboardRoutes(app, { authenticate, customers, payments, logger, now });

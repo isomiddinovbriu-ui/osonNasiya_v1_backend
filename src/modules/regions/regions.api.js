@@ -3,9 +3,17 @@ const { ObjectId } = require('mongodb');
 const { publicRegion } = require('./regions.presenter');
 const { withRollback } = require('../customers/rollback');
 const { regionAudit, publicRegionAudit, regionVersionFilter, restoreRegion } = require('./region-audit');
+const { notifyRegionAction } = require('../notifications/region-notifications.service');
 
 
-function registerRegionRoutes(app, { regions, customers, dailyPlans, auditLogs, authenticate, requireOrgAdmin, logger, now }) {
+function registerRegionRoutes(app, { regions, customers, dailyPlans, auditLogs, regionNotifications, users, authenticate, requireOrgAdmin, logger, now }) {
+  async function recordAction(step, audit) {
+    await step(() => auditLogs.insertOne(audit), async () => {
+      if (regionNotifications) await regionNotifications.deleteMany({ auditId: audit._id });
+      return auditLogs.deleteOne({ _id: audit._id });
+    });
+    if (regionNotifications) await notifyRegionAction({ audit, regionNotifications, users });
+  }
   app.post('/regions', authenticate, async (req, res) => {
     if (!hasAnyRole(res.locals.currentUser, ['org_admin', 'sotuvchi'])) {
       return res.status(403).json({ message: 'Bu amal uchun ruxsat yo‘q.' });
@@ -28,7 +36,7 @@ function registerRegionRoutes(app, { regions, customers, dailyPlans, auditLogs, 
       };
       await withRollback(async (step) => {
         await step(() => regions.insertOne(document), () => regions.deleteOne(regionVersionFilter(document)));
-        await auditLogs.insertOne(regionAudit('region.created', null, document, res.locals.currentUser, document.createdAt));
+        await recordAction(step, regionAudit('region.created', null, document, res.locals.currentUser, document.createdAt));
       }, logger);
       return res.status(201).json({ region: publicRegion(document) });
     } catch (error) {
@@ -151,7 +159,7 @@ function registerRegionRoutes(app, { regions, customers, dailyPlans, auditLogs, 
         updated = await step(() => regions.findOneAndUpdate(filter, { $set: changes }, { returnDocument: 'after' }),
           () => regions.updateOne({ _id: previous._id, auditVersion: changes.auditVersion }, restoreRegion(previous)));
         if (!updated) return;
-        await auditLogs.insertOne(regionAudit('region.updated', previous, updated, res.locals.currentUser, changes.updatedAt));
+        await recordAction(step, regionAudit('region.updated', previous, updated, res.locals.currentUser, changes.updatedAt));
       }, logger);
       if (!updated) return res.status(409).json({ message: 'Hudud o‘zgargan. Yangilab qayta urinib ko‘ring.' });
       return res.json({ region: publicRegion(updated) });
@@ -176,7 +184,7 @@ function registerRegionRoutes(app, { regions, customers, dailyPlans, auditLogs, 
       await withRollback(async (step) => {
         deleted = await step(() => regions.findOneAndDelete(filter), () => regions.insertOne(deleted));
         if (!deleted) return;
-        await auditLogs.insertOne(regionAudit('region.deleted', deleted, null, res.locals.currentUser, new Date(now())));
+        await recordAction(step, regionAudit('region.deleted', deleted, null, res.locals.currentUser, new Date(now())));
       }, logger);
       if (!deleted) return res.status(409).json({ message: 'Hudud o‘zgargan. Yangilab qayta urinib ko‘ring.' });
       return res.sendStatus(204);

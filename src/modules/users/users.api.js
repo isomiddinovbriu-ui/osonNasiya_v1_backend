@@ -7,6 +7,7 @@ const { normalizePhone, validPassword } = require('../auth/phone');
 const { publicUser } = require('./users.presenter');
 const { withRollback } = require('../customers/rollback');
 const { backfillProductNotifications } = require('../notifications/product-notifications.service');
+const { backfillRegionNotifications } = require('../notifications/region-notifications.service');
 
 const uploadAvatar = multer({ storage: multer.memoryStorage(), limits: { files: 1, fileSize: 5 * 1024 * 1024 } });
 
@@ -17,7 +18,7 @@ function imageType(buffer) {
   return null;
 }
 
-function registerUserRoutes(app, { users, customers, products, productNotifications, authenticate, requireOrgAdmin, imageStorage, logger, now }) {
+function registerUserRoutes(app, { users, customers, products, productNotifications, regionNotifications, auditLogs, authenticate, requireOrgAdmin, imageStorage, logger, now }) {
   const activeStaff = { role: 'employee', deletedAt: { $exists: false } };
   app.post('/users', authenticate, requireOrgAdmin, async (req, res) => {
     const phoneNumber = normalizePhone(req.body?.phoneNumber);
@@ -55,10 +56,14 @@ function registerUserRoutes(app, { users, customers, products, productNotificati
       await withRollback(async (step) => {
         await step(() => users.insertOne(document), async () => {
           if (productNotifications) await productNotifications.deleteMany({ recipientId: document._id });
+          if (regionNotifications) await regionNotifications.deleteMany({ recipientId: document._id });
           return users.deleteOne({ _id: document._id });
         });
         if (productNotifications && products) await backfillProductNotifications({
           recipientId: document._id, productNotifications, products, users,
+        });
+        if (regionNotifications) await backfillRegionNotifications({
+          recipientId: document._id, regionNotifications, auditLogs,
         });
       }, logger);
       return res.status(201).json({ user: publicUser(document) });
