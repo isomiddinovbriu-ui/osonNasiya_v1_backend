@@ -47,7 +47,7 @@ Eski `seed:demo`, `seed:catalog`, `seed:regions` buyruqlari yangi tashkilot mode
 | Xodimni olish / tahrirlash / o'chirish | `GET/PATCH/DELETE /users/:id` | org_admin |
 | Kirish / yangilash / chiqish | `POST /auth/login`, `/auth/refresh`, `/auth/logout` | foydalanuvchi |
 | Joriy foydalanuvchi | `GET /auth/me` | foydalanuvchi |
-| UI ish rejimini almashtirish | `PATCH /auth/mode` | employee |
+| Ish rolini tanlash/almashtirish | `PATCH /auth/mode` | employee |
 
 Tashkilot yaratish:
 
@@ -73,7 +73,7 @@ Super admin `{"login":"admin","password":"..."}` yuboradi. Boshliq va xodimlar `
 
 Access token 15 daqiqa (`expiresIn: 900`), refresh sessiyasi oxirgi login yoki refreshdan 30 kun amal qiladi. `clientType: "mobile"` standart; mobil ilova refresh tokenni xavfsiz saqlaydi. `clientType: "web"` uchun refresh token `HttpOnly; Secure; SameSite=Strict` cookieda beriladi: HTTPS va `credentials: "include"` kerak. Refresh har safar tokenni almashtiradi; eski token qayta ishlatilmaydi. Chiqishda shu sessiya bekor qilinadi.
 
-Xodim loginida ixtiyoriy `activeMode: "sotuvchi"` yoki `"yiguvchi"` yoki `"product_creator"` yuboriladi. Tanlanmasa `activeMode: null` va `availableModes` qaytadi; ilova tanlov ekranini ochishi mumkin. `PATCH /auth/mode` ga `{"activeMode":"yiguvchi"}` yuborib qayta loginsiz almashtiriladi. Rejim faqat UI uchun: xodim har qanday rejimda uchala vakolatdan foydalanadi.
+Xodim loginida ixtiyoriy `activeMode: "sotuvchi"`, `"yiguvchi"` yoki `"product_creator"` yuboriladi. Token faqat tanlangan rol vakolatlarini beradi. Tanlanmasa `activeMode: null` va `availableModes` qaytadi; ilova rol tanlash ekranini ochadi. Bu token faqat `GET /auth/me` va `PATCH /auth/mode` uchun ishlaydi; ish APIlari `403` va `code: "MODE_REQUIRED"` qaytaradi. `PATCH /auth/mode` ga `{"activeMode":"yiguvchi"}` yuborilganda yangi `token`/`accessToken` qaytadi: ilova uni saqlab, keyingi so'rovlarda ishlatishi kerak. Shu sessiyadagi eski access tokenlar `401` qaytaradi, hatto oldingi rolga qaytilsa ham. Mavjud refresh token/web cookie saqlanadi; refresh tanlangan rolni saqlab yangi token beradi. Boshqa qurilmalardagi sessiyalar mustaqil qoladi.
 
 Telefonni bir oy eslab qolish mobil/web ilovada amalga oshiriladi; backend parolsiz login bermaydi. Ushbu repozitoriy faqat backendni saqlaydi.
 

@@ -26,6 +26,11 @@ function createAuthMiddleware({ users, organizations, refreshSessions, jwtSecret
         if (!session || (session.credentialVersion ?? 0) !== (user.credentialVersion ?? 0)) {
           return res.status(401).json({ message: 'Sessiya tugadi.' });
         }
+        if ((payload.tokenVersion ?? 0) !== (session.tokenVersion ?? 0) ||
+            (user.role === 'employee' && (payload.activeMode !== (session.activeMode ?? null) ||
+              (session.activeMode != null && !user.roles?.includes(session.activeMode))))) {
+          return res.status(401).json({ message: 'Sessiya tugadi.' });
+        }
         res.locals.session = session;
       }
       const readOnly = ['GET', 'HEAD'].includes(req.method);
@@ -52,7 +57,11 @@ function createAuthMiddleware({ users, organizations, refreshSessions, jwtSecret
       } else if (user.role !== 'super_admin' && selectedOrganization !== undefined && selectedOrganization !== String(user.organizationId)) {
         return res.status(403).json({ message: 'Boshqa tashkilotni tanlash uchun ruxsat yo‘q.' });
       }
-      res.locals.currentUser = user;
+      if (user.role === 'employee' && !res.locals.session.activeMode &&
+          !['/auth/me', '/auth/mode'].includes(req.path)) {
+        return res.status(403).json({ message: 'Avval ish rolini tanlang.', code: 'MODE_REQUIRED' });
+      }
+      res.locals.currentUser = { ...user, activeMode: res.locals.session?.activeMode ?? null };
       return organizationContext.run({ organizationId,
         globalRead: user.role === 'super_admin' && readOnly,
       }, next);

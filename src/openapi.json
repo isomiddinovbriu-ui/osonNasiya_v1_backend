@@ -408,8 +408,8 @@
           "tags": [
             "Auth"
           ],
-          "summary": "Xodimning UI ish rejimini almashtirish",
-          "description": "Vakolatlar o'zgarmaydi. Login qayta talab qilinmaydi.",
+          "summary": "Xodimning ish rolini tanlash yoki almashtirish",
+          "description": "Tanlangan rol uchun yangi accessToken qaytadi. Shu sessiyadagi avvalgi access tokenlar bekor qilinadi. Refresh token va web cookie saqlanadi; klient yangi accessToken ni saqlashi kerak.",
           "security": [
             {
               "bearerAuth": []
@@ -445,22 +445,7 @@
               "content": {
                 "application/json": {
                   "schema": {
-                    "type": "object",
-                    "properties": {
-                      "activeMode": {
-                        "type": "string",
-                        "nullable": true,
-                        "enum": [
-                          "product_creator",
-                          "sotuvchi",
-                          "yiguvchi",
-                          null
-                        ]
-                      },
-                      "user": {
-                        "$ref": "#/components/schemas/User"
-                      }
-                    }
+                    "$ref": "#/components/schemas/LoginResponse"
                   }
                 }
               }
@@ -1297,7 +1282,7 @@
           "Auth"
         ],
         "summary": "Foydalanuvchi login",
-        "description": "Super admin login va parol bilan; boshliq va xodimlar telefon va parol bilan kiradi. Access token 15 daqiqa, aylanadigan refresh sessiyasi 30 kun. activeMode faqat UI rejimi; vakolatlarni o'zgartirmaydi. Bloklangan tashkilot uchun 403 va reason qaytadi.",
+        "description": "Super admin login va parol bilan; boshliq va xodimlar telefon va parol bilan kiradi. Access token 15 daqiqa, aylanadigan refresh sessiyasi 30 kun. Xodim tokeni faqat activeMode roliga ruxsat beradi. activeMode tanlanmasa, token faqat /auth/me va /auth/mode uchun ishlaydi; ish APIlari 403 MODE_REQUIRED qaytaradi. Bloklangan tashkilot uchun 403 va reason qaytadi.",
         "requestBody": {
           "required": true,
           "content": {
@@ -4760,7 +4745,7 @@
           },
           "refreshToken": {
             "type": "string",
-            "description": "Faqat mobile clientType uchun; webda HttpOnly Secure cookie ishlatiladi"
+            "description": "Login va refreshda faqat mobile clientType uchun; webda HttpOnly Secure cookie ishlatiladi. /auth/mode javobida berilmaydi, mavjud refresh token saqlanadi."
           },
           "user": {
             "$ref": "#/components/schemas/User"

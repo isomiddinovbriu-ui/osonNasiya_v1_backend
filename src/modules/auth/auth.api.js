@@ -20,15 +20,15 @@ function registerAuthRoutes(app, { users, organizations, loginRequests, refreshS
   }
 
   function tokenResponse(res, user, session, refreshToken) {
-    const accessToken = signAccessToken(user, session._id, jwtSecret);
+    const accessToken = signAccessToken(user, session._id, jwtSecret, session);
     res.set('Cache-Control', 'no-store');
-    if (session.clientType === 'web') res.set('Set-Cookie', refreshCookie(refreshToken));
+    if (session.clientType === 'web' && refreshToken) res.set('Set-Cookie', refreshCookie(refreshToken));
     return res.json({
       token: accessToken, accessToken, expiresIn: ACCESS_SECONDS,
       refreshExpiresAt: session.expiresAt,
       activeMode: session.activeMode ?? null,
       availableModes: user.role === 'employee' ? user.roles : [],
-      ...(session.clientType === 'mobile' && { refreshToken }),
+      ...(session.clientType === 'mobile' && refreshToken && { refreshToken }),
       user: publicUser(user),
     });
   }
@@ -147,8 +147,15 @@ function registerAuthRoutes(app, { users, organizations, loginRequests, refreshS
         Object.keys(req.body || {}).some((key) => key !== 'activeMode')) {
       return res.status(400).json({ message: 'Ish rejimi noto‘g‘ri.' });
     }
-    await refreshSessions.updateOne({ _id: res.locals.session._id, revokedAt: null }, { $set: { activeMode: mode } });
-    return res.json({ activeMode: mode, user: publicUser(user) });
+    const current = res.locals.session;
+    const session = await refreshSessions.findOneAndUpdate({
+      _id: current._id, revokedAt: null, expiresAt: { $gt: new Date(now()) },
+      tokenVersion: current.tokenVersion ?? { $exists: false },
+    }, {
+      $set: { activeMode: mode }, $inc: { tokenVersion: 1 },
+    }, { returnDocument: 'after' });
+    if (!session) return res.status(401).json({ message: 'Sessiya tugadi.' });
+    return tokenResponse(res, user, session);
   });
 }
 

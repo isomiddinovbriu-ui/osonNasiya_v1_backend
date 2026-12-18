@@ -11,8 +11,8 @@ function newRefreshToken() { return crypto.randomBytes(32).toString('base64url')
 function hashRefreshToken(token) { return crypto.createHash('sha256').update(token).digest('hex'); }
 function validRefreshToken(token) { return typeof token === 'string' && /^[A-Za-z0-9_-]{43}$/.test(token); }
 
-function signAccessToken(user, sessionId, jwtSecret) {
-  return jwt.sign({ role: user.role, sid: sessionId.toString() }, jwtSecret, {
+function signAccessToken(user, sessionId, jwtSecret, { activeMode = null, tokenVersion = 0 } = {}) {
+  return jwt.sign({ role: user.role, sid: sessionId.toString(), activeMode, tokenVersion }, jwtSecret, {
     subject: user._id.toString(), expiresIn: ACCESS_SECONDS, issuer: 'osonnasiya',
   });
 }
@@ -28,7 +28,7 @@ async function createSession(refreshSessions, user, clientType, now, activeMode 
   const createdAt = new Date(now());
   const expiresAt = new Date(createdAt.getTime() + REFRESH_MS);
   const session = {
-    _id: new ObjectId(), userId: user._id, role: user.role, clientType, activeMode,
+    _id: new ObjectId(), userId: user._id, role: user.role, clientType, activeMode, tokenVersion: 0,
     organizationId: user.organizationId ?? null,
     organizationVersion,
     credentialVersion: user.credentialVersion ?? 0,
@@ -54,6 +54,7 @@ async function rotateSession(refreshSessions, users, refreshToken, now, organiza
   const user = await users.findOne({ _id: session.userId });
   const organization = user?.organizationId && await organizations.findOne({ _id: user.organizationId });
   if (!user || user.deletedAt || !ROLES.has(user.role) || user.role !== session.role ||
+      (user.role === 'employee' && session.activeMode != null && !user.roles?.includes(session.activeMode)) ||
       (session.credentialVersion ?? 0) !== (user.credentialVersion ?? 0) ||
       user.role !== 'super_admin' && (!organization || organization.status !== 'active' ||
         String(session.organizationId) !== String(user.organizationId) || session.organizationVersion !== organization.sessionVersion)) {
