@@ -1146,6 +1146,178 @@
         }
       }
     },
+    "/regions/audit": {
+      "get": {
+        "tags": [
+          "Regions"
+        ],
+        "summary": "Hududlar amallari tarixi",
+        "description": "Faqat org_admin va super_admin uchun. Boshliq faqat o'z tashkilotini ko'radi. Super admin X-Organization-Id bilan tashkilotni tanlaydi, header berilmasa barcha tashkilotlar. Yaratish, tahrirlash va o'chirish yozuvlari; kim, qachon, qaysi rolda va oldingi/keyingi qiymatlar saqlanadi. O'chirilgan hudud tarixi ham saqlanadi. Eski amallar qayta tiklanmaydi; ushbu imkoniyat qo'shilgandan keyingi muvaffaqiyatli amallar yoziladi. Qiymat o'zgarmagan PATCH va rad etilgan amallar yozilmaydi.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "action",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "region.created",
+                "region.updated",
+                "region.deleted"
+              ]
+            }
+          },
+          {
+            "name": "actorId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{24}$"
+            }
+          },
+          {
+            "name": "regionId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{24}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Hudud amallari tarixi",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegionAuditList"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          }
+        }
+      }
+    },
+    "/regions/{id}/audit": {
+      "get": {
+        "tags": [
+          "Regions"
+        ],
+        "summary": "Bitta hudud amallari tarixi",
+        "description": "Faqat org_admin va super_admin uchun. Boshliq faqat o'z tashkilotini ko'radi. Super admin X-Organization-Id bilan tashkilotni tanlaydi, header berilmasa barcha tashkilotlar. Yaratish, tahrirlash va o'chirish yozuvlari; kim, qachon, qaysi rolda va oldingi/keyingi qiymatlar saqlanadi. O'chirilgan hudud tarixi ham saqlanadi. Eski amallar qayta tiklanmaydi; ushbu imkoniyat qo'shilgandan keyingi muvaffaqiyatli amallar yoziladi. Qiymat o'zgarmagan PATCH va rad etilgan amallar yozilmaydi.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{24}$"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "action",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "region.created",
+                "region.updated",
+                "region.deleted"
+              ]
+            }
+          },
+          {
+            "name": "actorId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{24}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Hudud amallari tarixi",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegionAuditList"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "Hudud yoki uning tarixi topilmadi"
+          }
+        }
+      }
+    },
     "/regions/{id}": {
       "parameters": [
         {
@@ -4581,6 +4753,129 @@
       }
     },
     "schemas": {
+      "RegionAuditSnapshot": {
+        "type": "object",
+        "nullable": true,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedBy": {
+            "type": "string",
+            "nullable": true
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "RegionAudit": {
+        "type": "object",
+        "required": [
+          "id",
+          "organizationId",
+          "entityType",
+          "entityId",
+          "action",
+          "actorId",
+          "actorName",
+          "actorRole",
+          "createdAt",
+          "before",
+          "after"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "organizationId": {
+            "type": "string"
+          },
+          "entityType": {
+            "type": "string",
+            "enum": [
+              "region"
+            ]
+          },
+          "entityId": {
+            "type": "string",
+            "description": "Hudud IDsi"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "region.created",
+              "region.updated",
+              "region.deleted"
+            ]
+          },
+          "actorId": {
+            "type": "string"
+          },
+          "actorName": {
+            "type": "string",
+            "nullable": true
+          },
+          "actorRole": {
+            "type": "string",
+            "enum": [
+              "org_admin",
+              "sotuvchi"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "before": {
+            "$ref": "#/components/schemas/RegionAuditSnapshot"
+          },
+          "after": {
+            "$ref": "#/components/schemas/RegionAuditSnapshot"
+          }
+        }
+      },
+      "RegionAuditList": {
+        "type": "object",
+        "required": [
+          "audits",
+          "total",
+          "page",
+          "limit"
+        ],
+        "properties": {
+          "audits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RegionAudit"
+            }
+          },
+          "total": {
+            "type": "integer"
+          },
+          "page": {
+            "type": "integer"
+          },
+          "limit": {
+            "type": "integer"
+          }
+        }
+      },
         "UpdateOrganizationRequest": {
           "type": "object",
           "additionalProperties": false,

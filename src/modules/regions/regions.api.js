@@ -1,9 +1,11 @@
 const { isAdmin, hasRole, hasAnyRole } = require('../../constants/roles');
 const { ObjectId } = require('mongodb');
 const { publicRegion } = require('./regions.presenter');
+const { withRollback } = require('../customers/rollback');
+const { regionAudit, publicRegionAudit, regionVersionFilter, restoreRegion } = require('./region-audit');
 
 
-function registerRegionRoutes(app, { regions, customers, dailyPlans, authenticate, logger, now }) {
+function registerRegionRoutes(app, { regions, customers, dailyPlans, auditLogs, authenticate, requireOrgAdmin, logger, now }) {
   app.post('/regions', authenticate, async (req, res) => {
     if (!hasAnyRole(res.locals.currentUser, ['org_admin', 'sotuvchi'])) {
       return res.status(403).json({ message: 'Bu amal uchun ruxsat yo‘q.' });
@@ -17,14 +19,18 @@ function registerRegionRoutes(app, { regions, customers, dailyPlans, authenticat
 
     try {
       const document = {
+        _id: new ObjectId(), auditVersion: 0,
         name,
         nameKey: name.toLocaleLowerCase('uz'),
         description: description.trim(),
         createdBy: res.locals.currentUser._id,
         createdAt: new Date(now()),
       };
-      const result = await regions.insertOne(document);
-      return res.status(201).json({ region: publicRegion({ ...document, _id: result.insertedId }) });
+      await withRollback(async (step) => {
+        await step(() => regions.insertOne(document), () => regions.deleteOne(regionVersionFilter(document)));
+        await auditLogs.insertOne(regionAudit('region.created', null, document, res.locals.currentUser, document.createdAt));
+      }, logger);
+      return res.status(201).json({ region: publicRegion(document) });
     } catch (error) {
       if (error.code === 11000) return res.status(409).json({ message: 'Bu hudud allaqachon mavjud.' });
       logger.error('Hudud yaratishda xatolik:', error);
@@ -48,6 +54,35 @@ function registerRegionRoutes(app, { regions, customers, dailyPlans, authenticat
       return res.status(500).json({ message: 'Serverda xatolik yuz berdi.' });
     }
   });
+
+  async function history(req, res) {
+    const { page = '1', limit = '20', action, actorId, regionId } = req.query;
+    if (Object.keys(req.query).some((key) => !['page', 'limit', 'action', 'actorId', 'regionId'].includes(key)) ||
+        typeof page !== 'string' || typeof limit !== 'string' || !/^[1-9]\d*$/.test(page) || !/^[1-9]\d*$/.test(limit) ||
+        !Number.isSafeInteger(Number(page)) || !Number.isSafeInteger(Number(limit)) || Number(limit) > 100 ||
+        !Number.isSafeInteger((Number(page) - 1) * Number(limit)) ||
+        (action !== undefined && !['region.created', 'region.updated', 'region.deleted'].includes(action)) ||
+        [actorId, regionId, req.params.id].some((id) => id !== undefined && (typeof id !== 'string' || !/^[a-f\d]{24}$/i.test(id))) ||
+        (req.params.id && regionId && req.params.id !== regionId)) {
+      return res.status(400).json({ message: 'Tarix filtrlari noto‘g‘ri.' });
+    }
+    const id = req.params.id ?? regionId;
+    if (req.params.id && !await regions.findOne({ _id: new ObjectId(id) }) &&
+        !await auditLogs.findOne({ entityType: 'region', entityId: new ObjectId(id) })) {
+      return res.status(404).json({ message: 'Hudud tarixi topilmadi.' });
+    }
+    const filter = { entityType: 'region', ...(id && { entityId: new ObjectId(id) }),
+      ...(action && { action }), ...(actorId && { actorId: new ObjectId(actorId) }) };
+    const [total, rows] = await Promise.all([
+      auditLogs.countDocuments(filter),
+      auditLogs.find(filter).sort({ createdAt: -1, _id: -1 }).skip((Number(page) - 1) * Number(limit)).limit(Number(limit)).toArray(),
+    ]);
+    res.set('Cache-Control', 'no-store');
+    return res.json({ audits: rows.map(publicRegionAudit), total, page: Number(page), limit: Number(limit) });
+  }
+
+  app.get('/regions/audit', authenticate, requireOrgAdmin, history);
+  app.get('/regions/:id/audit', authenticate, requireOrgAdmin, history);
 
   async function loadRegion(req, res, next) {
     if (!ObjectId.isValid(req.params.id)) {
@@ -102,16 +137,23 @@ function registerRegionRoutes(app, { regions, customers, dailyPlans, authenticat
     }
 
     try {
+      const previous = res.locals.region;
+      const changed = ('name' in changes && changes.name !== previous.name) ||
+        ('description' in changes && changes.description !== (previous.description ?? ''));
+      if (!changed) return res.json({ region: publicRegion(previous) });
       changes.updatedAt = new Date(now());
       changes.updatedBy = res.locals.currentUser._id;
-      const filter = { _id: res.locals.region._id };
+      changes.auditVersion = (previous.auditVersion ?? 0) + 1;
+      const filter = regionVersionFilter(previous);
       if (hasRole(res.locals.currentUser, 'sotuvchi')) filter.createdBy = res.locals.currentUser._id;
-      const updated = await regions.findOneAndUpdate(
-        filter,
-        { $set: changes },
-        { returnDocument: 'after' },
-      );
-      if (!updated) return res.status(404).json({ message: 'Hudud topilmadi.' });
+      let updated;
+      await withRollback(async (step) => {
+        updated = await step(() => regions.findOneAndUpdate(filter, { $set: changes }, { returnDocument: 'after' }),
+          () => regions.updateOne({ _id: previous._id, auditVersion: changes.auditVersion }, restoreRegion(previous)));
+        if (!updated) return;
+        await auditLogs.insertOne(regionAudit('region.updated', previous, updated, res.locals.currentUser, changes.updatedAt));
+      }, logger);
+      if (!updated) return res.status(409).json({ message: 'Hudud o‘zgargan. Yangilab qayta urinib ko‘ring.' });
       return res.json({ region: publicRegion(updated) });
     } catch (error) {
       if (error.code === 11000) return res.status(409).json({ message: 'Bu hudud allaqachon mavjud.' });
@@ -128,10 +170,15 @@ function registerRegionRoutes(app, { regions, customers, dailyPlans, authenticat
       if (dailyPlans && await dailyPlans.countDocuments({ regionId: res.locals.region._id }, { limit: 1 })) {
         return res.status(409).json({ message: 'Bu hududga kunlik rejalar biriktirilgan.' });
       }
-      const filter = { _id: res.locals.region._id };
+      const filter = regionVersionFilter(res.locals.region);
       if (hasRole(res.locals.currentUser, 'sotuvchi')) filter.createdBy = res.locals.currentUser._id;
-      const result = await regions.deleteOne(filter);
-      if (!result.deletedCount) return res.status(404).json({ message: 'Hudud topilmadi.' });
+      let deleted;
+      await withRollback(async (step) => {
+        deleted = await step(() => regions.findOneAndDelete(filter), () => regions.insertOne(deleted));
+        if (!deleted) return;
+        await auditLogs.insertOne(regionAudit('region.deleted', deleted, null, res.locals.currentUser, new Date(now())));
+      }, logger);
+      if (!deleted) return res.status(409).json({ message: 'Hudud o‘zgargan. Yangilab qayta urinib ko‘ring.' });
       return res.sendStatus(204);
     } catch (error) {
       logger.error('Hududni o‘chirishda xatolik:', error);

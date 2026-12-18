@@ -73,6 +73,7 @@ async function start() {
     await closeExpiredPlans(dailyPlans, new Date());
     await auditLogs.createIndex({ mijoz_id: 1, createdAt: -1, _id: -1 });
     await auditLogs.createIndex({ entityType: 1, entityId: 1, createdAt: -1 });
+    await auditLogs.createIndex({ organizationId: 1, entityType: 1, createdAt: -1, _id: -1 });
     await paymentEditNotifications.createIndex({ createdAt: -1, _id: -1 });
     await paymentEditNotifications.createIndex({ is_read: 1, createdAt: -1, _id: -1 });
     await productNotifications.createIndex({ organizationId: 1, recipientId: 1, createdAt: -1, _id: -1 });

@@ -35,6 +35,12 @@ Eski `seed:demo`, `seed:catalog`, `seed:regions` buyruqlari yangi tashkilot mode
 
 ## Asosiy endpointlar
 
+Hududlarning amallar tarixi `GET /regions/audit` orqali olinadi. Bitta hudud uchun `GET /regions/:id/audit` ishlatiladi. Faqat `org_admin` va `super_admin` kira oladi; xodimlar uchun `403`. Boshliq o'z tashkilotini, super admin barcha tashkilotlarni ko'radi yoki `X-Organization-Id` orqali bittasini tanlaydi.
+
+Tarixda muvaffaqiyatli `region.created`, `region.updated`, `region.deleted` amallari yoziladi. Har bir yozuvda `id`, `organizationId`, `entityType: "region"`, `entityId` (hudud IDsi), `action`, `actorId`, `actorName`, `actorRole` (amaldagi rol), `createdAt`, `before` va `after` bor. Yaratishda `before: null`, o'chirishda `after: null`; tahrirlashda oldingi va keyingi qiymatlar qaytadi. Hudud o'chirilsa ham tarixi qoladi. O'zgarmagan qiymat bilan PATCH va rad etilgan amallar tarixga qo'shilmaydi. Avvalgi amallarni qayta tiklash amalga oshirilmaydi; eski hududlar ustidagi keyingi amallar yoziladi.
+
+Filtrlar: `page` (standart 1), `limit` (standart 20, maksimal 100), `action`, `actorId`, `regionId`. Masalan: `GET /regions/audit?action=region.updated&page=1&limit=20`. Javob: `{ "audits": [...], "total": 5, "page": 1, "limit": 20 }`. Tarix yozuvi xato bersa, hududdagi o'zgarish mavjud rollback mexanizmi orqali qaytariladi. Parallel o'zgarishlar bir-birini bosib ketmasligi uchun versiya tekshiriladi; qayta urinish talab qilinsa `409` qaytadi. Tekshirish: `npm run test:region-audit`.
+
 | Amal | Endpoint | Kim bajaradi |
 |---|---|---|
 | Tashkilot va bitta boshliq yaratish | `POST /organizations` | super_admin |
