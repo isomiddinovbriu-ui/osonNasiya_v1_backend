@@ -4,7 +4,7 @@ function allocatePayments(customer, payments) {
   const remaining = new Map();
   const created = localDate(customer.createdAt);
   for (let installment = 1; installment <= customer.termMonths; installment++) {
-    const month = installmentDueDate(created, installment).slice(0, 7);
+    const month = installmentDueDate(created, installment, customer.paymentDay).slice(0, 7);
     const expected = monthlyExpected(customer, month);
     if (expected) remaining.set(month, expected.amount);
   }
@@ -12,17 +12,11 @@ function allocatePayments(customer, payments) {
   const allocations = new Map();
   const active = payments.filter((payment) => payment.type === 'installment' && payment.status !== 'voided' &&
     Number.isSafeInteger(payment.amount) && payment.amount > 0);
-  active.sort((a, b) => {
-    if (!a.forMonth && b.forMonth) return 1;
-    if (a.forMonth && !b.forMonth) return -1;
-    const monthOrder = (a.forMonth || '').localeCompare(b.forMonth || '');
-    return monthOrder || a.paidAt - b.paidAt || a._id.toString().localeCompare(b._id.toString());
-  });
+  active.sort((a, b) => a.paidAt - b.paidAt || a._id.toString().localeCompare(b._id.toString()));
   for (const payment of active) {
     let left = payment.amount;
     const applied = [];
     for (const month of months) {
-      if (payment.forMonth && month < payment.forMonth) continue;
       const used = Math.min(remaining.get(month), left);
       if (used > 0) {
         remaining.set(month, remaining.get(month) - used);
@@ -61,7 +55,7 @@ async function syncPaymentAllocations(customer, payments, step) {
 
 async function backfillPaymentAllocations(customers, payments) {
   const seen = new Set();
-  const cursor = payments.find({ type: 'installment', allocations: { $exists: false } },
+  const cursor = payments.find({ type: 'installment', status: { $ne: 'voided' } },
     { projection: { customerId: 1 } });
   for await (const payment of cursor) {
     if (!payment.customerId) continue;

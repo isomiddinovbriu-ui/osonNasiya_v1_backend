@@ -1,7 +1,8 @@
 const { isAdmin, hasAnyRole } = require('../../constants/roles');
 const { ObjectId } = require('mongodb');
-const { TIMEZONE, parsePeriod, outstandingByMonth, dueForPeriod, addPayment, newBucket, publicBucket,
+const { TIMEZONE, parsePeriod, dueForPeriod, addPayment, newBucket, publicBucket,
   newSalesPeriod, addSalesPayment, newSalesCustomerSets, finishSalesPeriod } = require('./dashboard.service');
+const { allocatePayments } = require('../payments/payment-allocations');
 const { localDate, installmentDueDate } = require('../reports/reports.service');
 
 function customerSearch(query) {
@@ -55,7 +56,7 @@ function registerDashboardRoutes(app, { authenticate, customers, payments, logge
         month: newSalesPeriod('month', month), today: newSalesPeriod('date', date) };
       const filter = { ...(employeeId && { createdBy: employeeId }), ...(regionId && { regionId }) };
       const cursor = customers.find(filter, { projection: { _id: 1, totalPrice: 1, downPayment: 1,
-        termMonths: 1, totalPaid: 1, remainingBalance: 1, createdAt: 1 } });
+        termMonths: 1, paymentDay: 1, totalPaid: 1, remainingBalance: 1, createdAt: 1 } });
       const monthPaidCustomers = newSalesCustomerSets();
       const dayPaidCustomers = newSalesCustomerSets();
       const monthCutoff = new Date(Math.min(day.end.getTime(), monthDates.end.getTime()));
@@ -72,22 +73,23 @@ function registerDashboardRoutes(app, { authenticate, customers, payments, logge
           if (!byId.has(id)) continue;
           if (!paymentsByCustomer.has(id)) paymentsByCustomer.set(id, []);
           paymentsByCustomer.get(id).push(payment);
-          if (payment.paidAt >= monthDates.start && payment.paidAt < monthDates.end) {
-            addSalesPayment(result.month, monthPaidCustomers, payment, month, id);
-          }
-          if (payment.paidAt >= day.start && payment.paidAt < day.end) {
-            addSalesPayment(result.today, dayPaidCustomers, payment, date.slice(0, 7), id);
-          }
         }
         for (const customer of batch) {
           const id = customer._id.toString();
+          const ledger = paymentsByCustomer.get(id) ?? [];
+          const allocated = allocatePayments(customer, ledger);
+          for (const row of ledger) {
+            const payment = { ...row, allocations: allocated.allocations.get(row._id.toString()) ?? [] };
+            if (payment.paidAt >= monthDates.start && payment.paidAt < monthDates.end) addSalesPayment(result.month, monthPaidCustomers, payment, month, id);
+            if (payment.paidAt >= day.start && payment.paidAt < day.end) addSalesPayment(result.today, dayPaidCustomers, payment, date.slice(0, 7), id);
+          }
           result.salesCount++;
           result.soldAmount += customer.totalPrice;
           result.remainingAmount += customer.remainingBalance;
           if (customer.remainingBalance === 0) result.fullyPaidCount++;
           if (customer.remainingBalance > 0) result.remainingCustomerCount++;
           if (customer.remainingBalance <= 0) continue;
-          const outstanding = outstandingByMonth(customer, paymentsByCustomer.get(id) ?? []);
+          const outstanding = allocated.remaining;
           const monthDue = dueForPeriod(customer, month, localDate(new Date(monthCutoff.getTime() - 1)), outstanding);
           const todayDue = dueForPeriod(customer, date.slice(0, 7), date, outstanding);
           if (monthDue > 0) { result.month.dueRemainingAmount += monthDue; result.month.dueCustomerCount++; }
@@ -95,7 +97,7 @@ function registerDashboardRoutes(app, { authenticate, customers, payments, logge
             // Only installments whose due date is exactly the selected day belong to today's card.
             const created = localDate(customer.createdAt);
             const n = (Number(date.slice(0, 4)) - Number(created.slice(0, 4))) * 12 + Number(date.slice(5, 7)) - Number(created.slice(5, 7));
-            if (n >= 1 && installmentDueDate(created, n) === date) {
+            if (n >= 1 && installmentDueDate(created, n, customer.paymentDay) === date) {
               result.today.dueRemainingAmount += todayDue;
               result.today.dueCustomerCount++;
             }
@@ -151,10 +153,10 @@ function registerDashboardRoutes(app, { authenticate, customers, payments, logge
       if (category === 'initial') match.type = 'initial';
       else {
         match.type = 'installment';
-        if (category === 'current_month') match.forMonth = month;
-        else if (category === 'other_month') match.forMonth = { $type: 'string', $ne: month };
-        else if (category === 'unassigned') match.forMonth = null;
-        else match.forMonth = { $type: 'string' };
+        if (category === 'current_month') match['allocations.month'] = month;
+        else if (category === 'other_month') match.allocations = { $elemMatch: { month: { $ne: month }, amount: { $gt: 0 } } };
+        else if (category === 'unassigned') match.allocations = { $not: { $elemMatch: { amount: { $gt: 0 } } } };
+
       }
       const pipeline = [
         { $match: match },
@@ -165,7 +167,7 @@ function registerDashboardRoutes(app, { authenticate, customers, payments, logge
         { $facet: {
           count: [{ $count: 'total' }],
           rows: [{ $sort: { paidAt: -1, _id: -1 } }, { $skip: (page - 1) * limit }, { $limit: limit },
-            { $project: { _id: 1, amount: 1, type: 1, forMonth: 1, paidAt: 1,
+            { $project: { _id: 1, amount: 1, type: 1, forMonth: 1, allocations: 1, paidAt: 1,
               'customer._id': 1, 'customer.mijoz_id': 1, 'customer.name': 1,
               'customer.phoneNumber': 1, 'customer.addPhoneNumber': 1 } }],
         } },
@@ -180,8 +182,13 @@ function registerDashboardRoutes(app, { authenticate, customers, payments, logge
           addPhoneNumber: payment.customer.addPhoneNumber ?? null,
           type: payment.type, amount: payment.amount, forMonth: payment.forMonth ?? null,
           paidAt: payment.paidAt,
+          allocations: payment.allocations ?? [],
+          currentMonthAmount: (payment.allocations ?? []).filter((item) => item.month === month).reduce((sum, item) => sum + item.amount, 0),
+          otherMonthAmount: (payment.allocations ?? []).filter((item) => item.month !== month).reduce((sum, item) => sum + item.amount, 0),
           category: payment.type === 'initial' ? 'initial' :
-            payment.forMonth === month ? 'current_month' : payment.forMonth ? 'other_month' : 'unassigned',
+            payment.allocations?.some((item) => item.month === month)
+              ? (payment.allocations.some((item) => item.month !== month) ? 'mixed' : 'current_month')
+              : payment.allocations?.length ? 'other_month' : 'unassigned',
         })) };
       res.set('Cache-Control', 'no-store');
       return res.json(result);

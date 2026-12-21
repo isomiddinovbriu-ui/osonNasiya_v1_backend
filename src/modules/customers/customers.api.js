@@ -7,6 +7,7 @@ const { paymentRequestHash, validIdempotencyKey } = require('../payments/payment
 const { withPaymentBalances } = require('../payments/payment-balances');
 const { syncPaymentAllocations } = require('../payments/payment-allocations');
 const { localDate } = require('../reports/reports.service');
+const { scheduleSummary, paymentTiming, paymentsWithSchedule } = require('../payments/payment-schedule');
 const { withRollback } = require('./rollback');
 const { customerNotificationSnapshot, notifyCustomerAction } = require('../notifications/customer-notifications.service');
 
@@ -144,7 +145,7 @@ function buildCustomerListQuery(query) {
   }
   if (query.paymentMonth !== undefined) {
     if (!validPaymentMonth(query.paymentMonth)) throw new Error('paymentMonth YYYY-MM formatida bo‘lishi kerak.');
-    (filter.payments ??= { $elemMatch: {} }).$elemMatch.forMonth = query.paymentMonth;
+    (filter.payments ??= { $elemMatch: {} }).$elemMatch['allocations.month'] = query.paymentMonth;
   }
   if (query.receivedBy !== undefined) {
     (filter.payments ??= { $elemMatch: {} }).$elemMatch.receivedBy = new ObjectId(query.receivedBy);
@@ -166,6 +167,15 @@ function publicPayment(payment) {
     remainingBalanceAfter: payment.remainingBalanceAfter ?? null,
     method: payment.method,
     receivedBy: payment.receivedBy.toString(),
+    receivedByRole: payment.receivedByRole ?? null,
+    updatedByRole: payment.updatedByRole ?? null,
+    updatedBy: payment.updatedBy?.toString() ?? null,
+    updatedAt: payment.updatedAt ?? null,
+    isLate: payment.isLate ?? payment.timingAtReceipt?.isLate ?? false,
+    daysLate: payment.daysLate ?? payment.timingAtReceipt?.daysLate ?? 0,
+    paidAfterContractEnd: payment.paidAfterContractEnd ?? payment.timingAtReceipt?.paidAfterContractEnd ?? false,
+    timingAtReceipt: payment.timingAtReceipt ?? null,
+    contractEndDate: payment.contractEndDate ?? payment.timingAtReceipt?.contractEndDate ?? null,
     dailyPlanId: payment.dailyPlanId?.toString() ?? null,
     paidAt: payment.paidAt,
     forMonth: payment.forMonth ?? null,
@@ -181,7 +191,7 @@ function publicPayment(payment) {
   };
 }
 
-function publicCustomer(customer) {
+function presentCustomer(customer, asOf) {
   return {
     mijoz_id: customer.mijoz_id,
     name: customer.name,
@@ -199,10 +209,11 @@ function publicCustomer(customer) {
     totalPrice: customer.totalPrice,
     downPayment: customer.downPayment,
     termMonths: customer.termMonths,
+    ...scheduleSummary(customer, asOf),
     totalPaid: customer.totalPaid,
     remainingBalance: customer.remainingBalance,
     description: customer.description,
-    payments: withPaymentBalances(customer.totalPrice, customer.payments || []).map(publicPayment),
+    payments: withPaymentBalances(customer.totalPrice, paymentsWithSchedule(customer, customer.payments || [])).map(publicPayment),
     createdBy: customer.createdBy.toString(),
     createdByRole: customer.createdByRole,
     createdAt: customer.createdAt,
@@ -252,6 +263,8 @@ function nearbyQuery(query) {
 }
 
 function registerCustomerRoutes(app, { authenticate, users, customers, payments, paymentApps, paymentRequests, paymentVoidRequests, paymentEditNotifications, customerNotifications, dailyPlans, auditLogs, counters, regions, productCategories, products, jwtSecret, logger, now }) {
+  const publicCustomer = (customer) => presentCustomer(customer, new Date(now()));
+
   async function recordCustomerAction(step, audit, customer, actor) {
     audit.notificationSnapshot = customerNotificationSnapshot(customer, audit);
     audit.notificationActorRole = actor.activeMode ?? actor.role;
@@ -344,8 +357,9 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
     const addPhoneNumber = req.body?.addPhoneNumber;
     const address = req.body?.address;
     const description = req.body?.description === undefined ? '' : req.body.description;
-    const { groupId, sectionId, productId, regionId, lat, long, totalPrice, downPayment, termMonths, paymentMethod,
+    const { groupId, sectionId, productId, regionId, lat, long, totalPrice, downPayment, termMonths, paymentDay, paymentMethod,
       cardNumber, provider, providerName } = req.body || {};
+    if (!Number.isInteger(paymentDay) || paymentDay < 1 || paymentDay > 31) return res.status(400).json({ message: "paymentDay 1 dan 31 gacha butun son bolishi kerak." });
     if (!name || name.length > 100 || !validPhone(phoneNumber) ||
         (addPhoneNumber !== undefined && addPhoneNumber !== null &&
           (typeof addPhoneNumber !== 'string' || (addPhoneNumber.trim() !== '' && !validPhone(addPhoneNumber.trim())))) ||
@@ -394,6 +408,7 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
         amount: downPayment,
         method: paymentMethod,
         receivedBy: actor._id,
+        receivedByRole: actor.activeMode ?? actor.role,
         paidAt: createdAt,
         status: 'active',
         allocations: [],
@@ -415,6 +430,7 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
         totalPrice,
         downPayment,
         termMonths,
+        paymentDay,
         totalPaid: downPayment,
         remainingBalance: totalPrice - downPayment,
         description: description.trim(),
@@ -422,6 +438,7 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
         createdByRole: actor.role,
         createdAt,
       };
+      if (initialPayment) initialPayment.timingAtReceipt = paymentTiming(document, initialPayment);
       document.mijoz_id = await nextCustomerId(counters);
       let result;
       await withRollback(async (step) => {
@@ -614,9 +631,10 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
       return res.status(400).json({ message: 'Idempotency-Key 8–128 belgili harf, raqam, nuqta, chiziq, pastki chiziq yoki ikki nuqtadan iborat bo‘lishi kerak.' });
     }
     const { amount, method, forMonth, cardNumber, provider, providerName } = req.body || {};
+    if (forMonth != null) return res.status(400).json({ message: "forMonth tanlanmaydi; tolov eng eski qarzdan avtomatik taqsimlanadi." });
     const dailyPlanId = req.params.planId;
     if (!Number.isSafeInteger(amount) || amount <= 0 ||
-        (forMonth !== undefined && !validPaymentMonth(forMonth)) ||
+        (forMonth != null) ||
         Object.hasOwn(req.body || {}, 'dailyPlanId') ||
         (dailyPlanId !== undefined && !ObjectId.isValid(dailyPlanId))) {
       return res.status(400).json({ message: 'To‘lov summasi, usuli, forMonth (YYYY-MM) va reja ID sini to‘g‘ri kiriting.' });
@@ -646,6 +664,7 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
         amount,
         method,
         receivedBy: res.locals.currentUser._id,
+        receivedByRole: res.locals.currentUser.activeMode ?? res.locals.currentUser.role,
         ...(dailyPlanId !== undefined && { dailyPlanId: new ObjectId(dailyPlanId) }),
         paidAt: new Date(now()),
         forMonth: forMonth ?? null,
@@ -695,6 +714,9 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
             () => payments.deleteOne({ _id: payment._id }));
           const allocationResult = await syncPaymentAllocations(updated, payments, step);
           payment.allocations = allocationResult.allocations.get(payment._id.toString()) ?? [];
+          payment.timingAtReceipt = paymentTiming(updated, payment, payment.allocations);
+          const timed = await step(() => payments.updateOne({ _id: payment._id }, { $set: { timingAtReceipt: payment.timingAtReceipt } }));
+          if (timed.matchedCount !== 1) throw new Error('Payment timing was not saved.');
           const paymentAudit = auditEntry({ action: 'payment.created', customer: updated, payment,
             actor: res.locals.currentUser, createdAt: payment.paidAt,
             before: { balance: { downPayment: updated.downPayment, totalPaid: updated.totalPaid - amount,
@@ -728,20 +750,18 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
 
   app.patch('/customers/:mijoz_id/payments/:paymentId', authenticate, async (req, res) => {
     const actor = res.locals.currentUser;
-    if (!hasAnyRole(actor, ['org_admin', 'sotuvchi', 'yiguvchi'])) return res.status(403).json({ message: 'Bu amal uchun ruxsat yo‘q.' });
+    if (!['org_admin', 'employee'].includes(actor.role)) return res.status(403).json({ message: 'Bu amal uchun ruxsat yo‘q.' });
     if (!validCustomerNumber(req.params.mijoz_id) || !ObjectId.isValid(req.params.paymentId)) {
       return res.status(400).json({ message: 'Mijoz yoki to‘lov ID noto‘g‘ri.' });
     }
     const body = req.body;
-    const allowed = new Set(['amount', 'method', 'forMonth', 'cardNumber', 'provider', 'providerName']);
+    const allowed = new Set(['amount', 'method', 'forMonth', 'cardNumber', 'provider', 'providerName', 'reason']);
     if (!body || typeof body !== 'object' || Array.isArray(body) || !Object.keys(body).length ||
         Object.keys(body).some((key) => !allowed.has(key)) ||
         ('amount' in body && (!Number.isSafeInteger(body.amount) || body.amount <= 0)) ||
-        ('forMonth' in body && body.forMonth !== null && !validPaymentMonth(body.forMonth))) {
+        ('forMonth' in body && body.forMonth !== null) ||
+        ('reason' in body && (typeof body.reason !== 'string' || body.reason.trim().length > 500))) {
       return res.status(400).json({ message: 'To‘lov summasi, usuli yoki oyi noto‘g‘ri.' });
-    }
-    if ('forMonth' in body && !isAdmin(actor)) {
-      return res.status(403).json({ message: 'To‘lov oyini faqat org_admin o‘zgartiradi.' });
     }
     const paymentId = new ObjectId(req.params.paymentId);
     const mijozId = Number(req.params.mijoz_id);
@@ -757,9 +777,6 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
         }
         if (previous.status === 'voided') {
           const error = new Error('Bekor qilingan to‘lov tahrirlanmaydi.'); error.status = 409; throw error;
-        }
-        if ('forMonth' in body && previous.type === 'initial') {
-          const error = new Error('Boshlang‘ich to‘lov uchun oy kiritilmaydi.'); error.status = 400; throw error;
         }
         const customer = await customers.findOne({ _id: previous.customerId, mijoz_id: mijozId });
         if (!customer) { const error = new Error('Mijoz topilmadi.'); error.status = 404; throw error; }
@@ -794,11 +811,11 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
         }
         const changedAt = new Date(now());
         const revision = previous.revision ?? 0;
-        const oldMetadata = restoreMetadata(previous, ['updatedAt', 'updatedBy']);
+        const oldMetadata = restoreMetadata(previous, ['updatedAt', 'updatedBy', 'updatedByRole']);
         updatedPayment = await step(() => payments.findOneAndUpdate(
           { _id: paymentId, mijoz_id: mijozId, status: { $ne: 'voided' },
             revision: Object.hasOwn(previous, 'revision') ? revision : { $exists: false } },
-          { $set: { ...changes, updatedAt: changedAt, updatedBy: actor._id }, $inc: { revision: 1 } },
+          { $set: { ...changes, updatedAt: changedAt, updatedBy: actor._id, updatedByRole: actor.activeMode ?? actor.role }, $inc: { revision: 1 } },
           { returnDocument: 'after' },
         ), () => payments.updateOne({ _id: paymentId, revision: revision + 1, updatedAt: changedAt },
           { $set: { ...Object.fromEntries(Object.keys(changes).filter((key) => Object.hasOwn(previous, key))
@@ -844,7 +861,7 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
           updatedPayment.allocations = allocationResult.allocations.get(updatedPayment._id.toString()) ?? [];
         }
         audit = auditEntry({ action: 'payment.updated', customer: updatedCustomer, payment: updatedPayment,
-          actor, createdAt: changedAt,
+          actor, createdAt: changedAt, reason: body.reason?.trim() || null,
           before: { payment: paymentSnapshot(previous), balance: balanceSnapshot(customer) },
           after: { payment: paymentSnapshot(updatedPayment), balance: balanceSnapshot(updatedCustomer) } });
         audit._id = new ObjectId();
@@ -853,7 +870,7 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
           const notification = {
             _id: new ObjectId(), type: 'payment.updated', paymentId, customerId: updatedCustomer._id,
             mijoz_id: mijozId, customerName: updatedCustomer.name ?? null,
-            actorId: actor._id, actorName: actor.name ?? actor.login ?? null, actorRole: actor.role,
+            actorId: actor._id, actorName: actor.name ?? actor.login ?? null, actorRole: actor.activeMode ?? actor.role,
             createdAt: changedAt, auditId: audit._id, is_read: false, readAt: null,
           };
           await step(() => paymentEditNotifications.insertOne(notification),

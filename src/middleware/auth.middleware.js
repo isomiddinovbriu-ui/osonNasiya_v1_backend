@@ -3,7 +3,7 @@ const { ObjectId } = require('mongodb');
 const { ROLES } = require('../constants/roles');
 const { organizationContext } = require('./organization-scope');
 
-function createAuthMiddleware({ users, organizations, refreshSessions, jwtSecret, logger, now = Date.now }) {
+function createAuthMiddleware({ users, organizations, refreshSessions, payments, paymentVoidRequests, jwtSecret, logger, now = Date.now }) {
   async function authenticate(req, res, next) {
     const token = req.get('Authorization')?.match(/^Bearer (.+)$/)?.[1];
     if (!token) return res.status(401).json({ message: 'Token topilmadi.' });
@@ -34,6 +34,9 @@ function createAuthMiddleware({ users, organizations, refreshSessions, jwtSecret
         res.locals.session = session;
       }
       const readOnly = ['GET', 'HEAD'].includes(req.method);
+      const voidMatch = req.method === 'POST' && req.path.match(/^\/customers\/([1-9]\d*)\/payments\/([a-f\d]{24})\/void\/?$/i);
+      const approvalMatch = req.method === 'POST' && req.path.match(/^\/payment-void-requests\/([a-f\d]{24})\/approve\/?$/i);
+      const superVoid = user.role === 'super_admin' && Boolean(voidMatch || approvalMatch);
       let organizationId = user.organizationId;
       if (user.role !== 'super_admin') {
         if (!payload.sid || !user.organizationId) return res.status(401).json({ message: 'Sessiya tugadi.' });
@@ -46,10 +49,21 @@ function createAuthMiddleware({ users, organizations, refreshSessions, jwtSecret
           return res.status(401).json({ message: 'Sessiya tugadi.' });
         }
         res.locals.organization = organization;
-      } else if (!readOnly && !req.path.startsWith('/auth/') && !req.path.startsWith('/organizations')) {
+      } else if (!readOnly && !superVoid && !req.path.startsWith('/auth/') && !req.path.startsWith('/organizations')) {
         return res.status(403).json({ message: 'Bu amal tashkilot foydalanuvchilari uchun.' });
       }
+      if (superVoid) {
+        const target = voidMatch
+          ? await payments.findOne({ _id: new ObjectId(voidMatch[2]), mijoz_id: Number(voidMatch[1]) })
+          : await paymentVoidRequests.findOne({ _id: new ObjectId(approvalMatch[1]) });
+        if (!target?.organizationId) return res.status(404).json({ message: 'To‘lov yoki so‘rov topilmadi.' });
+        organizationId = target.organizationId;
+        if (!await organizations.findOne({ _id: organizationId })) return res.status(404).json({ message: 'Tashkilot topilmadi.' });
+      }
       const selectedOrganization = req.get('X-Organization-Id');
+      if (superVoid && selectedOrganization !== undefined && selectedOrganization !== String(organizationId)) {
+        return res.status(403).json({ message: 'To‘lov boshqa tashkilotga tegishli.' });
+      }
       if (user.role === 'super_admin' && readOnly && selectedOrganization !== undefined) {
         if (!/^[a-f\d]{24}$/i.test(selectedOrganization)) return res.status(400).json({ message: 'X-Organization-Id noto‘g‘ri.' });
         organizationId = new ObjectId(selectedOrganization);

@@ -67,7 +67,7 @@ function createApp({ organizations, users, loginRequests, refreshSessions, regio
   app.get('/openapi.json', (_req, res) => res.json(openapi));
   app.get('/docs', (_req, res) => res.type('html').send(docsHtml));
 
-  const { authenticate, requireSuperAdmin, requireOrgAdmin } = createAuthMiddleware({ users, organizations, refreshSessions, jwtSecret, logger, now });
+  const { authenticate, requireSuperAdmin, requireOrgAdmin } = createAuthMiddleware({ users, organizations, refreshSessions, payments, paymentVoidRequests, jwtSecret, logger, now });
   registerAuthRoutes(app, { users, organizations, loginRequests, refreshSessions, jwtSecret, authenticate, logger, now });
   registerOrganizationRoutes(app, { users, organizations, refreshSessions, authenticate, requireSuperAdmin, logger, now });
   // Authentication and organization management use global identity repositories.

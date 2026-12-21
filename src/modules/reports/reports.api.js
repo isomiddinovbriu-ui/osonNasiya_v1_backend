@@ -113,7 +113,7 @@ function registerReportRoutes(app, { authenticate, customers, payments, regions,
       const result = { asOfDate, customerCount: 0, totalDebt: 0, overdueCustomers: 0, overdueDebt: 0,
         unclassifiedCustomers: 0, unclassifiedDebt: 0 };
       const cursor = customers.find({ remainingBalance: { $gt: 0 } }, { projection: {
-        totalPrice: 1, downPayment: 1, totalPaid: 1, remainingBalance: 1, termMonths: 1, createdAt: 1,
+        totalPrice: 1, downPayment: 1, totalPaid: 1, remainingBalance: 1, termMonths: 1, paymentDay: 1, createdAt: 1,
       } });
       await eachCustomerWithAllocation(cursor, async (customer, remaining) => {
         result.customerCount++;
@@ -125,7 +125,7 @@ function registerReportRoutes(app, { authenticate, customers, payments, regions,
         }
         const created = localDate(customer.createdAt);
         const overdue = [...remaining.values()].reduce((sum, amount, index) =>
-          sum + (installmentDueDate(created, index + 1) <= asOfDate ? amount : 0), 0);
+          sum + (installmentDueDate(created, index + 1, customer.paymentDay) <= asOfDate ? amount : 0), 0);
         if (overdue > 0) {
           result.overdueCustomers++;
           result.overdueDebt += overdue;
@@ -146,7 +146,7 @@ function registerReportRoutes(app, { authenticate, customers, payments, regions,
       let total = 0;
       const cursor = customers.find({ remainingBalance: { $gt: 0 }, createdAt: { $lt: toExclusive } },
         { projection: { mijoz_id: 1, name: 1, phoneNumber: 1, productName: 1, regionId: 1, createdAt: 1,
-          termMonths: 1, totalPrice: 1, downPayment: 1, totalPaid: 1, remainingBalance: 1 } })
+          termMonths: 1, paymentDay: 1, totalPrice: 1, downPayment: 1, totalPaid: 1, remainingBalance: 1 } })
         .sort({ mijoz_id: 1 });
       await eachCustomerWithAllocation(cursor, async (customer, remaining) => {
         const months = [];
@@ -236,7 +236,7 @@ function registerReportRoutes(app, { authenticate, customers, payments, regions,
       const rows = [];
       let total = 0;
       const cursor = customers.find({ remainingBalance: { $gt: 0 }, createdAt: { $lt: toExclusive } },
-        { projection: { mijoz_id: 1, name: 1, phoneNumber: 1, productName: 1, regionId: 1, createdAt: 1, termMonths: 1,
+        { projection: { mijoz_id: 1, name: 1, phoneNumber: 1, productName: 1, regionId: 1, createdAt: 1, termMonths: 1, paymentDay: 1,
           totalPrice: 1, downPayment: 1, totalPaid: 1, remainingBalance: 1 } }).sort({ mijoz_id: 1 });
       await eachCustomerWithAllocation(cursor, async (customer, remaining) => {
         const expected = monthlyExpected(customer, month);

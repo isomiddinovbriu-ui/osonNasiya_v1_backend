@@ -34,7 +34,7 @@ function dueForPeriod(customer, month, cutoffDate, outstanding) {
   const created = localDate(customer.createdAt);
   const installment = (Number(month.slice(0, 4)) - Number(created.slice(0, 4))) * 12 +
     Number(month.slice(5, 7)) - Number(created.slice(5, 7));
-  if (installmentDueDate(created, installment) > cutoffDate) return 0;
+  if (installmentDueDate(created, installment, customer.paymentDay) > cutoffDate) return 0;
   return unpaid;
 }
 
@@ -55,23 +55,21 @@ function newSalesPeriod(key, value) {
 }
 
 function addSalesPayment(period, customerSets, payment, month, customerId) {
-  let amountKey;
-  let countKey;
+  const add = (amountKey, countKey, amount) => {
+    if (amount <= 0) return;
+    period[amountKey] += amount;
+    customerSets[countKey].add(customerId);
+  };
   if (payment.type === 'initial') {
-    amountKey = 'initialPaidAmount';
-    countKey = 'initialPaidCustomerCount';
-  } else if (payment.type === 'installment' && payment.forMonth === month) {
-    amountKey = 'paidAmount';
-    countKey = 'paidCustomerCount';
-  } else if (payment.type === 'installment' && payment.forMonth) {
-    amountKey = 'otherMonthPaidAmount';
-    countKey = 'otherMonthPaidCustomerCount';
-  } else {
-    amountKey = 'unassignedPaidAmount';
-    countKey = 'unassignedPaidCustomerCount';
+    add('initialPaidAmount', 'initialPaidCustomerCount', payment.amount);
+    return;
   }
-  period[amountKey] += payment.amount;
-  customerSets[countKey].add(customerId);
+  const allocations = payment.allocations ?? [];
+  const current = allocations.filter((item) => item.month === month).reduce((sum, item) => sum + item.amount, 0);
+  const other = allocations.filter((item) => item.month !== month).reduce((sum, item) => sum + item.amount, 0);
+  add('paidAmount', 'paidCustomerCount', current);
+  add('otherMonthPaidAmount', 'otherMonthPaidCustomerCount', other);
+  add('unassignedPaidAmount', 'unassignedPaidCustomerCount', Math.max(0, payment.amount - current - other));
 }
 
 function newSalesCustomerSets() {

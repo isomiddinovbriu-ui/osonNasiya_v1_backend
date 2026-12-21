@@ -3073,7 +3073,7 @@
       "post": {
         "tags": ["Payments"],
         "summary": "Mijozning keyingi to'lovini yozish",
-        "description": "Oddiy to'lov API si; reja ID si yuborilmaydi va reja jami yangilanmaydi. Kunlik reja orqali to'lov uchun POST /daily-plans/{planId}/customers/{mijoz_id}/payments dan foydalaning. forMonth qaysi oy uchun berilganini bildiradi. Summa qolgan qarzdan oshmaydi. Idempotency-Key yuborilsa bir xil so'rov avvalgi 201 javobni qaytaradi.",
+        "description": "Oddiy tolov yozuvi: pul paidAt sanasida tushum boladi, allocations esa eng eski tolanmagan oydan keyingi oylarga taqsimlanadi. forMonth yuborilmaydi. Qolgan qarzdan ortiq summa rad etiladi. Idempotency-Key bilan takroriy sorov avvalgi javobni qaytaradi. Rejaga boglanmaydi.",
         "security": [{ "bearerAuth": [] }],
         "parameters": [
           { "name": "mijoz_id", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } },
@@ -3669,7 +3669,7 @@
       "patch": {
         "tags": ["Payments"],
         "summary": "To'lovni tahrirlash",
-        "description": "Superadmin istalgan faol to'lovni, boshqa xodim faqat o'zi yozgan faol to'lovni tahrirlaydi. Xodim amount va method (shu jumladan karta/ilova tafsilotlari) ni, faqat superadmin esa qo'shimcha ravishda forMonth ni o'zgartiradi. Boshlang'ich to'lov summasi o'zgarsa downPayment ham yangilanadi. Rejaga bog'langan to'lov summasi o'zgarsa reja jami ham yangilanadi. card yoki payment_app usuli yuborilganda cardNumber qayta yuborilishi kerak. Bekor qilingan to'lov tahrirlanmaydi. Super_admin bo'lmagan xodim haqiqiy o'zgarish qilsa, org_admin uchun bildirishnoma yaratiladi.",
+        "description": "Xodim istalgan ish rolida faqat ozi kiritgan faol tolovni tahrirlaydi. Org_admin oz tashkilotidagi barcha faol tolovlarni tahrirlaydi. Super admin tahrirlay olmaydi. reason ixtiyoriy. paidAt va receivedBy ozgarmaydi; auditda tahrir paytidagi rol yoziladi. Boshlangich tolov summasi ozgarsa downPayment ham yangilanadi. Rejadagi summa ham moslashtiriladi. Taqsimot avtomatik qayta hisoblanadi; forMonth orqali oy tanlanmaydi. timingAtReceipt saqlanadi.",
         "security": [{ "bearerAuth": [] }],
         "parameters": [
           { "name": "mijoz_id", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } },
@@ -3690,7 +3690,7 @@
       "post": {
         "tags": ["Payments"],
         "summary": "To'lovni sabab bilan bekor qilish (faqat org_admin)",
-        "description": "Superadmin har qanday to'lovni sabab bilan bevosita bekor qilish uchun reason yuboradi. Pending bekor qilish so'rovini tasdiqlash uchun requestId yuboriladi. Tasdiqda to'lov status=voided bo'ladi, mijoz balansi va rejaning faol jami summasi tranzaksiyada yangilanadi.",
+        "description": "Faqat org_admin va super_admin bekor qiladi. Boshliq faqat oz tashkilotida. Super admin uchun tashkilot tolovdan aniqlanadi; X-Organization-Id yuborilsa mos bolishi shart. reason yoki tegishli pending requestId yuboriladi. Tolov ochirilmaydi: status=voided, balans va reja qayta hisoblanadi, audit yoziladi. Yozuvlar mavjud rollback mexanizmi orqali boshqariladi.",
         "security": [{ "bearerAuth": [] }],
         "parameters": [
           { "name": "mijoz_id", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } },
@@ -4224,7 +4224,7 @@
           "Dashboard"
         ],
         "summary": "Sotuvchi yaratgan savdolar statistikasi",
-        "description": "Xodim faqat o'z createdBy savdolarini ko'radi. Admin createdBy va regionId bilan filtrlaydi. Oylik muddat savdo sanasidan keyingi oyning shu kuni hisoblanadi. Reja qoldig'i hozirgi faol to'lovlar asosida hisoblanadi: forMonth ko'rsatilgan to'lov tanlangan oy va undan keyingi oylarni qoplaydi; ortiqcha summa keyingi oyga o'tadi. forMonth bo'lmagan to'lov eng eski qoplanmagan oydan boshlanadi. month.paidAmount faqat shu oyda qabul qilingan va forMonth shu oy bo'lgan bo'lib to'lovlarni oladi; today.paidAmount faqat shu kunda qabul qilingan va forMonth shu kunning oyi bo'lgan bo'lib to'lovlarni oladi. Boshlang'ich, boshqa oy uchun va forMonth belgilanmagan to'lovlar alohida maydonlarda qaytadi. Bekor qilingan to'lovlar hisobga olinmaydi.",
+        "description": "Savdo egasi boyicha statistika. Oylik muddat paymentDay asosida, savdodan keyingi oyda boshlanadi. Pul paidAt sanasida tushum; allocations esa eng eski qarzdan taqsimlanadi. month.paidAmount shu oyda qabul qilingan pulning shu oy ulushiga tegishli qismi. otherMonthPaidAmount boshqa oylar ulushiga tegishli qismi. Bir tolov ikkala maydonga ham qisman kirishi mumkin. Jarima va avtomatik muddat uzaytirish yoq.",
         "security": [
           {
             "bearerAuth": []
@@ -4296,7 +4296,7 @@
           "Dashboard"
         ],
         "summary": "Savdo dashboardidagi oy davomida qabul qilingan to'lovlar ro'yxati",
-        "description": "paidAt Toshkent vaqti bo'yicha month ichida bo'lgan faol to'lovlar qaytadi. Odatiy category=installment shu oy uchun (current_month) va boshqa oy uchun (other_month) belgilangan bo'lib to'lovlarni birlashtiradi; har bir yozuv category bilan ajratiladi. initial va unassigned alohida olinadi. search mijoz ismi, telefonlari, manzili, mahsulot nomi, izohi va aniq mijoz ID bo'yicha qidiradi; qidiruv jami total va sahifalashdan oldin qo'llanadi. Xodim faqat o'zi yaratgan savdo mijozlarini ko'radi; org_admin createdBy va regionId bilan filtrlay oladi. total to'lov yozuvlari soni, noyob mijozlar soni emas.",
+        "description": "Tanlangan oyda qabul qilingan tolovlar royxati. amount haqiqiy tushum summasi, allocations qoplangan oylar. currentMonthAmount va otherMonthAmount summani ajratadi. Bir nechta oyga taqsimlangan tolov category=mixed bolishi mumkin va current_month/other_month filtrlarining ikkalasida ham chiqishi mumkin. forMonth eski metadata; yangi tolovlarda null.",
         "security": [
           {
             "bearerAuth": []
@@ -4752,7 +4752,7 @@
           "Reports"
         ],
         "summary": "Joriy va kechikkan qarz",
-        "description": "Joriy remainingBalance yig'indisi va muddati o'tgan oyliklarning qoplanmagan qismi. Moliyalashtirilgan summa (totalPrice - downPayment) termMonths oyga teng taqsimlanadi; birinchi ulush savdodan 1 oy keyin to'lanishi kerak. forMonth ko'rsatilgan to'lov tanlangan va keyingi oylarni, forMonth bo'lmagan to'lov eng eski ochiq oyni qoplaydi. Noto'g'ri/eski ma'lumotlar unclassifiedDebt ga ajratiladi. Faqat joriy holat; tarixiy sana qabul qilinmaydi. Faqat org_admin.",
+        "description": "Joriy remainingBalance va muddati kelgan tolanmagan ulushlar. Birinchi muddat savdodan keyingi oydagi paymentDay, qisqa oylarda oxirgi kun. Barcha tolovlar paidAt tartibida eng eski qarzdan taqsimlanadi. Eski malumotda paymentDay bolmasa savdo kuni ishlatiladi. Penya yoq. Faqat org_admin va super_admin.",
         "security": [
           {
             "bearerAuth": []
@@ -4809,7 +4809,7 @@
           "Reports"
         ],
         "summary": "Oy yoki yil va summa oralig'i bo'yicha qarzlar",
-        "description": "month berilsa tanlangan oy uchun hisoblangan to'lanmagan qism (debtAmount) qaytadi. month berilmasa yilning 12 oyi bo'yicha qismlar va yillik jami qaytadi. Oylik reja totalPrice - downPayment ni termMonths oyga teng taqsimlaydi. paidAmount shu oy rejasiga qo'llangan to'lovlar summasi: forMonth tanlangan oydan, forMonth yo'q to'lov eng eski ochiq oydan boshlanadi; ortiqcha pul keyingi oyga o'tadi. Bu joriy ma'lumotlardan hisoblanadi, tarixiy balans emas. CSV faqat so'ralgan sahifani beradi. Barcha tizim xodimlari uchun.",
+        "description": "Tanlangan oy yoki yil boyicha qoplanmagan ulushlar. paidAmount shu oy qarziga taqsimlangan summa, haqiqiy shu oy pul tushumi emas. Barcha tolovlar eng eski qarzdan taqsimlanadi; ortiqchasi keyingi oyga otadi. PaymentDay hisobga olinadi. Bu joriy ma'lumotlar asosidagi holat, tarixiy balans emas.",
         "security": [
           {
             "bearerAuth": []
@@ -4932,7 +4932,7 @@
           "Reports"
         ],
         "summary": "Oylik to'lovni qilmagan yoki kam to'lagan mijozlar",
-        "description": "Belgilangan oy uchun rejasiga qo'llangan summa 0 bo'lsa unpaid, 0 dan ko'p lekin oylikdan kam bo'lsa underpaid. paidAmount haqiqiy paidAt oyi tushumi emas, shu oy rejasiga taqsimlangan kredit. forMonth ko'rsatilgan to'lov tanlangan va keyingi oylarni, forMonth yo'q to'lov eng eski ochiq oyni qoplaydi. Bekor qilingan to'lovlar kirmaydi. Hech qanday penya yo'q. CSV faqat so'ralgan sahifani chiqaradi. Barcha tizim xodimlari uchun.",
+        "description": "Tanlangan oy ulushi toliq qoplanmagan mijozlar. paidAmount qoplangan ulush, pul tushgan oy emas. Taqsimot doim eng eski ochiq ulushdan boshlanadi. Bekor qilingan tolovlar hisobga olinmaydi. Hech qanday penya yoq.",
         "security": [
           {
             "bearerAuth": []
@@ -6040,80 +6040,462 @@
       "PaymentOptionsResponse": { "type": "object", "required": ["methods", "providers", "categories"], "properties": { "methods": { "type": "array", "items": { "type": "object", "required": ["id", "label"], "properties": { "id": { "$ref": "#/components/schemas/PaymentMethod" }, "label": { "type": "string" } } } }, "providers": { "type": "array", "items": { "type": "object", "required": ["id", "label", "category"], "properties": { "id": { "$ref": "#/components/schemas/PaymentProvider" }, "label": { "type": "string" }, "category": { "type": "string", "nullable": true } } } }, "categories": { "type": "array", "items": { "type": "object", "required": ["category", "apps"], "properties": { "category": { "type": "string" }, "apps": { "type": "array", "items": { "type": "object", "required": ["id", "label"], "properties": { "id": { "$ref": "#/components/schemas/PaymentProvider" }, "label": { "type": "string" } } } } } } } } },
       "CreateCustomerRequest": {
         "type": "object",
-        "required": ["name", "phoneNumber", "groupId", "sectionId", "productId", "regionId", "lat", "long", "totalPrice", "downPayment", "termMonths"],
+        "required": [
+          "name",
+          "phoneNumber",
+          "groupId",
+          "sectionId",
+          "productId",
+          "regionId",
+          "lat",
+          "long",
+          "totalPrice",
+          "downPayment",
+          "termMonths",
+          "paymentDay"
+        ],
         "properties": {
-          "name": { "type": "string", "maxLength": 100, "example": "Ali Valiyev" },
-          "phoneNumber": { "type": "string", "example": "+998901234567" },
-          "addPhoneNumber": { "type": "string", "nullable": true, "description": "Ixtiyoriy qo'shimcha telefon raqami", "example": "+998901112233" },
-          "address": { "type": "string", "nullable": true, "maxLength": 500, "description": "Ixtiyoriy manzil" },
-          "groupId": { "type": "string", "description": "Asosiy guruh IDsi" },
-          "sectionId": { "type": "string", "description": "Shu guruhdagi bo'lim IDsi" },
-          "productId": { "type": "string", "description": "Shu bo'limdagi mahsulot IDsi" },
-          "regionId": { "type": "string", "description": "Mavjud hudud IDsi" },
-          "lat": { "type": "number", "format": "double", "minimum": -90, "maximum": 90, "example": 41.2995 },
-          "long": { "type": "number", "format": "double", "minimum": -180, "maximum": 180, "example": 69.2401 },
-          "totalPrice": { "type": "integer", "minimum": 1, "description": "Jami narx, so'mda", "example": 3000000 },
-          "downPayment": { "type": "integer", "minimum": 0, "description": "Boshlang'ich to'lov, so'mda", "example": 500000 },
-          "paymentMethod": { "$ref": "#/components/schemas/PaymentMethod", "description": "downPayment > 0 bo'lsa majburiy" },
-          "cardNumber": { "type": "string", "description": "paymentMethod=card yoki payment_app bo'lsa majburiy; 13–19 raqam. To'liq raqam saqlanmaydi, faqat oxirgi 4 raqam qoladi." },
-          "provider": { "$ref": "#/components/schemas/PaymentProvider", "description": "paymentMethod=payment_app bo'lsa majburiy" },
-          "providerName": { "type": "string", "maxLength": 80, "description": "provider=other bo'lsa majburiy" },
-          "termMonths": { "type": "integer", "minimum": 1, "maximum": 120, "example": 12 },
-          "description": { "type": "string", "maxLength": 1000 }
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "example": "Ali Valiyev"
+          },
+          "phoneNumber": {
+            "type": "string",
+            "example": "+998901234567"
+          },
+          "addPhoneNumber": {
+            "type": "string",
+            "nullable": true,
+            "description": "Ixtiyoriy qo'shimcha telefon raqami",
+            "example": "+998901112233"
+          },
+          "address": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500,
+            "description": "Ixtiyoriy manzil"
+          },
+          "groupId": {
+            "type": "string",
+            "description": "Asosiy guruh IDsi"
+          },
+          "sectionId": {
+            "type": "string",
+            "description": "Shu guruhdagi bo'lim IDsi"
+          },
+          "productId": {
+            "type": "string",
+            "description": "Shu bo'limdagi mahsulot IDsi"
+          },
+          "regionId": {
+            "type": "string",
+            "description": "Mavjud hudud IDsi"
+          },
+          "lat": {
+            "type": "number",
+            "format": "double",
+            "minimum": -90,
+            "maximum": 90,
+            "example": 41.2995
+          },
+          "long": {
+            "type": "number",
+            "format": "double",
+            "minimum": -180,
+            "maximum": 180,
+            "example": 69.2401
+          },
+          "totalPrice": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Jami narx, so'mda",
+            "example": 3000000
+          },
+          "downPayment": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Boshlang'ich to'lov, so'mda",
+            "example": 500000
+          },
+          "paymentMethod": {
+            "$ref": "#/components/schemas/PaymentMethod",
+            "description": "downPayment > 0 bo'lsa majburiy"
+          },
+          "cardNumber": {
+            "type": "string",
+            "description": "paymentMethod=card yoki payment_app bo'lsa majburiy; 13–19 raqam. To'liq raqam saqlanmaydi, faqat oxirgi 4 raqam qoladi."
+          },
+          "provider": {
+            "$ref": "#/components/schemas/PaymentProvider",
+            "description": "paymentMethod=payment_app bo'lsa majburiy"
+          },
+          "providerName": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "provider=other bo'lsa majburiy"
+          },
+          "termMonths": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 120,
+            "example": 12
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 1000
+          },
+          "paymentDay": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 31,
+            "example": 25,
+            "description": "Har oyning tolov kuni; birinchi tolov savdodan keyingi oyda. Qisqa oylarda oxirgi kun olinadi."
+          }
         }
       },
       "Payment": {
         "type": "object",
-        "required": ["id", "paymentId", "type", "amount", "remainingBalanceAfter", "method", "receivedBy", "dailyPlanId", "paidAt", "forMonth", "allocations", "cardLast4", "provider", "providerName", "status", "voidedAt", "voidedBy", "voidReason"],
+        "required": [
+          "id",
+          "paymentId",
+          "type",
+          "amount",
+          "remainingBalanceAfter",
+          "method",
+          "receivedBy",
+          "dailyPlanId",
+          "paidAt",
+          "forMonth",
+          "allocations",
+          "cardLast4",
+          "provider",
+          "providerName",
+          "status",
+          "voidedAt",
+          "voidedBy",
+          "voidReason"
+        ],
         "properties": {
-          "id": { "type": "string" },
-          "paymentId": { "type": "string", "description": "To'lovning server yaratgan IDsi; id bilan bir xil" },
-          "type": { "type": "string", "enum": ["initial", "installment"] },
-          "amount": { "type": "integer", "description": "So'mda" },
-          "remainingBalanceAfter": { "type": "integer", "nullable": true, "description": "Faol to'lovdan keyingi qolgan qarz. Bekor qilingan to'lovda null. Tarixdagi keyingi faol to'lovlar bekor qilishdan so'ng qayta hisoblanadi." },
-          "method": { "$ref": "#/components/schemas/PaymentMethod" },
-          "receivedBy": { "type": "string", "description": "To'lovni yozgan xodim IDsi" },
-          "dailyPlanId": { "type": "string", "nullable": true, "description": "Reja orqali to'lovda reja ID si; oddiy va boshlang'ich to'lovlarda null" },
-          "paidAt": { "type": "string", "format": "date-time", "description": "To'lov qabul qilingan haqiqiy sana" },
-          "forMonth": { "type": "string", "nullable": true, "pattern": "^(?!0000)[0-9]{4}-(0[1-9]|1[0-2])$", "description": "Qaysi oy uchun to'landi; boshlang'ich va eski oy ko'rsatilmagan to'lovlarda null", "example": "2026-06" },
-          "allocations": { "type": "array", "description": "Faol to'lovning oylik rejalarga taqsimoti; ortiqcha summa keyingi oylarga o'tadi. Oxirgi rejadan oshgan qism faqat payment.amount da saqlanadi.", "items": { "type": "object", "required": ["month", "amount"], "properties": { "month": { "type": "string", "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$" }, "amount": { "type": "integer" } } } },
-          "cardLast4": { "type": "string", "nullable": true, "pattern": "^[0-9]{4}$", "description": "card yoki payment_app uchun karta raqamining faqat oxirgi 4 raqami; eski yozuvlarda null" },
-          "provider": { "$ref": "#/components/schemas/PaymentProvider", "nullable": true },
-          "providerName": { "type": "string", "nullable": true, "description": "provider=other uchun ilova nomi" },
-          "status": { "type": "string", "enum": ["active", "voided"], "description": "Eski to'lovlarda ham active qaytadi" },
-          "voidedAt": { "type": "string", "format": "date-time", "nullable": true },
-          "voidedBy": { "type": "string", "nullable": true, "description": "Bekor qilgan org_admin IDsi" },
-          "voidedByName": { "type": "string", "nullable": true, "description": "Bekor qilgan boshliq ismi yoki logini" },
-          "voidReason": { "type": "string", "nullable": true, "description": "Bekor qilish sababi" }
+          "id": {
+            "type": "string"
+          },
+          "paymentId": {
+            "type": "string",
+            "description": "To'lovning server yaratgan IDsi; id bilan bir xil"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "initial",
+              "installment"
+            ]
+          },
+          "amount": {
+            "type": "integer",
+            "description": "So'mda"
+          },
+          "remainingBalanceAfter": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Faol to'lovdan keyingi qolgan qarz. Bekor qilingan to'lovda null. Tarixdagi keyingi faol to'lovlar bekor qilishdan so'ng qayta hisoblanadi."
+          },
+          "method": {
+            "$ref": "#/components/schemas/PaymentMethod"
+          },
+          "receivedBy": {
+            "type": "string",
+            "description": "To'lovni yozgan xodim IDsi"
+          },
+          "dailyPlanId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Reja orqali to'lovda reja ID si; oddiy va boshlang'ich to'lovlarda null"
+          },
+          "paidAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "To'lov qabul qilingan haqiqiy sana"
+          },
+          "forMonth": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^(?!0000)[0-9]{4}-(0[1-9]|1[0-2])$",
+            "description": "Eski yozuvlar bilan moslik uchun. Taqsimot forMonth orqali boshqarilmaydi; allocations ishlatiladi.",
+            "example": "2026-06"
+          },
+          "allocations": {
+            "type": "array",
+            "description": "Faol to'lovning oylik rejalarga taqsimoti; ortiqcha summa keyingi oylarga o'tadi. Oxirgi rejadan oshgan qism faqat payment.amount da saqlanadi.",
+            "items": {
+              "type": "object",
+              "required": [
+                "month",
+                "amount"
+              ],
+              "properties": {
+                "month": {
+                  "type": "string",
+                  "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+                },
+                "amount": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "cardLast4": {
+            "type": "string",
+            "nullable": true,
+            "pattern": "^[0-9]{4}$",
+            "description": "card yoki payment_app uchun karta raqamining faqat oxirgi 4 raqami; eski yozuvlarda null"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/PaymentProvider",
+            "nullable": true
+          },
+          "providerName": {
+            "type": "string",
+            "nullable": true,
+            "description": "provider=other uchun ilova nomi"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "voided"
+            ],
+            "description": "Eski to'lovlarda ham active qaytadi"
+          },
+          "voidedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "voidedBy": {
+            "type": "string",
+            "nullable": true,
+            "description": "Bekor qilgan org_admin IDsi"
+          },
+          "voidedByName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Bekor qilgan boshliq ismi yoki logini"
+          },
+          "voidReason": {
+            "type": "string",
+            "nullable": true,
+            "description": "Bekor qilish sababi"
+          },
+          "receivedByRole": {
+            "type": "string",
+            "nullable": true
+          },
+          "updatedByRole": {
+            "type": "string",
+            "nullable": true
+          },
+          "updatedBy": {
+            "type": "string",
+            "nullable": true
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "isLate": {
+            "type": "boolean"
+          },
+          "daysLate": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "paidAfterContractEnd": {
+            "type": "boolean"
+          },
+          "contractEndDate": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "timingAtReceipt": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "isLate": {
+                "type": "boolean"
+              },
+              "daysLate": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "paidAfterContractEnd": {
+                "type": "boolean"
+              },
+              "contractEndDate": {
+                "type": "string",
+                "format": "date"
+              }
+            },
+            "description": "Tolov qabul qilingan paytdagi ozgarmas belgi. Eski yozuvlarda null bolishi mumkin."
+          }
         }
       },
       "Customer": {
         "type": "object",
-        "required": ["mijoz_id", "name", "phoneNumber", "addPhoneNumber", "address", "assignedTo", "productName", "groupId", "sectionId", "productId", "regionId", "lat", "long", "totalPrice", "downPayment", "termMonths", "totalPaid", "remainingBalance", "payments", "createdBy", "createdByRole", "createdAt"],
+        "required": [
+          "mijoz_id",
+          "name",
+          "phoneNumber",
+          "addPhoneNumber",
+          "address",
+          "assignedTo",
+          "productName",
+          "groupId",
+          "sectionId",
+          "productId",
+          "regionId",
+          "lat",
+          "long",
+          "totalPrice",
+          "downPayment",
+          "termMonths",
+          "totalPaid",
+          "remainingBalance",
+          "payments",
+          "createdBy",
+          "createdByRole",
+          "createdAt"
+        ],
         "properties": {
-          "mijoz_id": { "type": "integer", "minimum": 1, "description": "Counter kolleksiyasi orqali avtomatik beriladigan ketma-ket raqam" },
-          "name": { "type": "string" },
-          "phoneNumber": { "type": "string" },
-          "addPhoneNumber": { "type": "string", "nullable": true, "description": "Qo'shimcha raqam berilmagan yoki eski yozuvlarda null" },
-          "address": { "type": "string", "nullable": true, "description": "Manzil berilmagan yoki eski yozuvlarda null" },
-          "assignedTo": { "type": "string", "nullable": true, "description": "Mas'ul sotuvchi yoki yig'uvchi IDsi; biriktirilmagan bo'lsa null" },
-          "productName": { "type": "string" },
-          "groupId": { "type": "string", "nullable": true, "description": "Eski yozuvlarda null bo'lishi mumkin" },
-          "sectionId": { "type": "string", "nullable": true, "description": "Eski yozuvlarda null bo'lishi mumkin" },
-          "productId": { "type": "string", "nullable": true, "description": "Eski yozuvlarda null bo'lishi mumkin" },
-          "regionId": { "type": "string" },
-          "lat": { "type": "number", "format": "double", "nullable": true, "description": "Eski yozuvlarda null bo'lishi mumkin" },
-          "long": { "type": "number", "format": "double", "nullable": true, "description": "Eski yozuvlarda null bo'lishi mumkin" },
-          "totalPrice": { "type": "integer" },
-          "downPayment": { "type": "integer" },
-          "termMonths": { "type": "integer" },
-          "totalPaid": { "type": "integer" },
-          "remainingBalance": { "type": "integer" },
-          "description": { "type": "string" },
-          "payments": { "type": "array", "items": { "$ref": "#/components/schemas/Payment" } },
-          "createdBy": { "type": "string" },
-          "createdByRole": { "type": "string", "enum": ["org_admin", "employee"] },
-          "createdAt": { "type": "string", "format": "date-time" }
+          "mijoz_id": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Counter kolleksiyasi orqali avtomatik beriladigan ketma-ket raqam"
+          },
+          "name": {
+            "type": "string"
+          },
+          "phoneNumber": {
+            "type": "string"
+          },
+          "addPhoneNumber": {
+            "type": "string",
+            "nullable": true,
+            "description": "Qo'shimcha raqam berilmagan yoki eski yozuvlarda null"
+          },
+          "address": {
+            "type": "string",
+            "nullable": true,
+            "description": "Manzil berilmagan yoki eski yozuvlarda null"
+          },
+          "assignedTo": {
+            "type": "string",
+            "nullable": true,
+            "description": "Mas'ul sotuvchi yoki yig'uvchi IDsi; biriktirilmagan bo'lsa null"
+          },
+          "productName": {
+            "type": "string"
+          },
+          "groupId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Eski yozuvlarda null bo'lishi mumkin"
+          },
+          "sectionId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Eski yozuvlarda null bo'lishi mumkin"
+          },
+          "productId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Eski yozuvlarda null bo'lishi mumkin"
+          },
+          "regionId": {
+            "type": "string"
+          },
+          "lat": {
+            "type": "number",
+            "format": "double",
+            "nullable": true,
+            "description": "Eski yozuvlarda null bo'lishi mumkin"
+          },
+          "long": {
+            "type": "number",
+            "format": "double",
+            "nullable": true,
+            "description": "Eski yozuvlarda null bo'lishi mumkin"
+          },
+          "totalPrice": {
+            "type": "integer"
+          },
+          "downPayment": {
+            "type": "integer"
+          },
+          "termMonths": {
+            "type": "integer"
+          },
+          "totalPaid": {
+            "type": "integer"
+          },
+          "remainingBalance": {
+            "type": "integer"
+          },
+          "description": {
+            "type": "string"
+          },
+          "payments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Payment"
+            }
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdByRole": {
+            "type": "string",
+            "enum": [
+              "org_admin",
+              "employee"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "paymentDay": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 31,
+            "example": 25,
+            "description": "Har oyning tolov kuni; birinchi tolov savdodan keyingi oyda. Qisqa oylarda oxirgi kun olinadi."
+          },
+          "firstPaymentDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "contractEndDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "dueAmount": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Bugungacha muddati kelgan tolanmagan summa; jarima emas."
+          },
+          "isOverdue": {
+            "type": "boolean"
+          },
+          "daysOverdue": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "isContractOverdue": {
+            "type": "boolean"
+          }
         }
       },
       "CustomerResponse": {
@@ -6215,14 +6597,41 @@
       } },
       "AddPaymentRequest": {
         "type": "object",
-        "required": ["amount", "method"],
+        "required": [
+          "amount",
+          "method"
+        ],
         "properties": {
-          "amount": { "type": "integer", "minimum": 1, "description": "So'mda" },
-          "method": { "$ref": "#/components/schemas/PaymentMethod" },
-          "forMonth": { "type": "string", "pattern": "^(?!0000)[0-9]{4}-(0[1-9]|1[0-2])$", "description": "To'lov qaysi oy uchun; yangi ilovalar yuborishi tavsiya etiladi", "example": "2026-06" },
-          "cardNumber": { "type": "string", "description": "method=card yoki payment_app bo'lsa majburiy; saqlanmaydi, faqat oxirgi 4 raqam qoladi" },
-          "provider": { "$ref": "#/components/schemas/PaymentProvider", "description": "method=payment_app bo'lsa majburiy" },
-          "providerName": { "type": "string", "maxLength": 80, "description": "provider=other bo'lsa majburiy" }
+          "amount": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "So'mda"
+          },
+          "method": {
+            "$ref": "#/components/schemas/PaymentMethod"
+          },
+          "forMonth": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              null
+            ],
+            "deprecated": true,
+            "description": "Yubormang yoki null yuboring. Tolov doim eng eski qarzdan taqsimlanadi; oy yuborilsa 400."
+          },
+          "cardNumber": {
+            "type": "string",
+            "description": "method=card yoki payment_app bo'lsa majburiy; saqlanmaydi, faqat oxirgi 4 raqam qoladi"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/PaymentProvider",
+            "description": "method=payment_app bo'lsa majburiy"
+          },
+          "providerName": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "provider=other bo'lsa majburiy"
+          }
         }
       },
       "AddPaymentResponse": {
@@ -6235,14 +6644,44 @@
         }
       },
       "UpdatePaymentRequest": {
-        "type": "object", "minProperties": 1, "additionalProperties": false,
+        "type": "object",
+        "minProperties": 1,
+        "additionalProperties": false,
         "properties": {
-          "amount": { "type": "integer", "minimum": 1, "description": "Yangi summa, so'mda" },
-          "method": { "$ref": "#/components/schemas/PaymentMethod" },
-          "forMonth": { "type": "string", "nullable": true, "pattern": "^(?!0000)[0-9]{4}-(0[1-9]|1[0-2])$", "description": "Faqat superadmin; null yuborilsa oy olib tashlanadi. Boshlang'ich to'lovga qo'llanmaydi." },
-          "cardNumber": { "type": "string", "description": "card yoki payment_app usuli/tafsilotlari o'zgarganda qayta yuboriladi" },
-          "provider": { "$ref": "#/components/schemas/PaymentProvider" },
-          "providerName": { "type": "string", "maxLength": 80, "description": "provider=other bo'lsa" }
+          "amount": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Yangi summa, so'mda"
+          },
+          "method": {
+            "$ref": "#/components/schemas/PaymentMethod"
+          },
+          "forMonth": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              null
+            ],
+            "deprecated": true,
+            "description": "Yubormang yoki null yuboring. Tolov doim eng eski qarzdan taqsimlanadi; oy yuborilsa 400."
+          },
+          "cardNumber": {
+            "type": "string",
+            "description": "card yoki payment_app usuli/tafsilotlari o'zgarganda qayta yuboriladi"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/PaymentProvider"
+          },
+          "providerName": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "provider=other bo'lsa"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "Tahrirlash sababi; ixtiyoriy. Auditda saqlanadi."
+          }
         }
       },
       "UpdatePaymentResponse": {

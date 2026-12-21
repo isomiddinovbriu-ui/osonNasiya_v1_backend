@@ -44,7 +44,7 @@ function registerWorklistRoutes(app, { authenticate, customers, logger, now }) {
       const cursor = customers.find(filter, { projection: {
         mijoz_id: 1, name: 1, phoneNumber: 1, addPhoneNumber: 1, address: 1,
         regionId: 1, assignedTo: 1, createdAt: 1, totalPrice: 1, downPayment: 1,
-        totalPaid: 1, remainingBalance: 1, termMonths: 1,
+        totalPaid: 1, remainingBalance: 1, termMonths: 1, paymentDay: 1,
       } }).sort({ mijoz_id: 1 });
       const rows = [];
       let total = 0;
