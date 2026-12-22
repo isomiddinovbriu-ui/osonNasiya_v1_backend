@@ -212,7 +212,7 @@ function registerDashboardRoutes(app, { authenticate, customers, payments, logge
       const pipeline = [{ $match: match }];
       if (regionId) pipeline.push({ $lookup: { from: 'customers', localField: 'customerId', foreignField: '_id', as: 'customer' } },
         { $match: { 'customer.regionId': regionId } });
-      pipeline.push({ $project: { customerId: 1, amount: 1, type: 1, paidAt: 1 } });
+      pipeline.push({ $project: { customerId: 1, amount: 1, type: 1, paidAt: 1, dailyPlanId: 1 } });
       for await (const payment of payments.aggregate(pipeline)) {
         if (!payment.customerId || !Number.isSafeInteger(payment.amount) || !(payment.paidAt instanceof Date)) continue;
         addPayment(allTime, payment);

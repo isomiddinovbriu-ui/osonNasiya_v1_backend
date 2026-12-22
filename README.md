@@ -35,6 +35,18 @@ Eski `seed:demo`, `seed:catalog`, `seed:regions` buyruqlari yangi tashkilot mode
 
 ## Asosiy endpointlar
 
+### Kunlik reja va avtomatik to'lov biriktirish
+
+Reja `tashkilot + xodim + hudud + sana` bo'yicha yuritiladi. Bitta hududga bir kunda bir nechta xodim alohida reja ochadi; bitta xodim bir nechta hududga reja ochishi mumkin. Bir xodimning ayni hudud va sanadagi ikkinchi ochiq rejasi `409` qaytaradi. Yopilgan o'z rejasini shu kuni qayta ochsa, oldingi to'lovlar saqlanadi va `openedAt` yangilanadi.
+
+Mijoz sahifasidan yoki reja sahifasidan to'lov kiritish bir xil ishlaydi. Backend `receivedBy`, mijoz `regionId`, Toshkent sanasi va ochiq reja bo'yicha avtomatik biriktiradi. Xodim boshqa ish roliga o'tsa ham reja egasi o'sha foydalanuvchi bo'lsa mos keladi. Reja ochilishidan oldingi pul va reja yopiq paytdagi pul keyin qayta biriktirilmaydi. Mos reja bo'lmasa, to'lov qabul qilinadi va `dailyPlanId: null` qaytadi. URLda boshqa odamning yoki yopilgan rejaning IDsi berilishi to'lovni unga majburan qo'shmaydi. Boshlang'ich to'lovlar ham shu qoida bo'yicha rejaga kiradi; reja `payments[]` yozuvida `type: initial|installment` qaytadi.
+
+Reja pulning oylarga taqsimlanishini o'zgartirmaydi: martda olingan 2,5 mln fevral, mart va aprel qarzlarini qoplashi mumkin, lekin mart tushumi va reja tushumida to'liq 2,5 mln hisoblanadi. `GET /daily-plans` va `GET /daily-plans/:id` dagi `totalAmount`/`paymentCount` faqat shu rejadagi faol to'lovlar. `GET /dashboard/collections` dagi `allTime`, `month`, `today` ichida `plannedAmount` va `unplannedAmount` qaytadi: ularning yig'indisi `amount`, qo'shimcha tushum emas. Bitta pul yozuvi yaratiladi. Tahrir/bekor qilish avvalgi reja jamini yangilaydi, to'lovni yangi rejaga ko'chirmaydi.
+
+Kun oxiri Asia/Tashkent bo'yicha olinadi. Yangi kunda eski reja mos kelmaydi, hatto tozalash taymeri hali ishlamagan bo'lsa ham. Server har 60 soniyada va ishga tushganda eski ochiq rejalarni bazada yopadi; GET ham muddati o'tgan rejani yopiq ko'rsatadi. Oldingi kunni qayta ochib bo'lmaydi, yangi kun uchun yangi reja kerak. Alohida cron talab qilinmaydi.
+
+Server ishga tushganda eski `regionDateKey` unique indeksini yangi `organizationId + ownerId + regionId + date` indeksi bilan almashtiradi. Eski reja IDlari, to'lov bog'lanishlari va tarixiy summalar qayta yozilmaydi. Tekshirish: `npm run test:daily-plans`.
+
 ### To'lov qoidalari
 
 Yangi mijoz yaratishda `paymentDay` majburiy (1–31): masalan, `"paymentDay":25`. Birinchi ulush savdodan keyingi oyning 25-kunida, oxirgisi `termMonths`-oyda keladi. 29–31-kunlar qisqa oylarda o'sha oyning oxirgi kuniga moslanadi. Eski mijozda bu maydon bo'lmasa, avvalgi savdo sanasining kuni saqlanadi; mavjud ma'lumotlarga yangi kun taxminan yozilmaydi.
@@ -168,7 +180,7 @@ To‘lovlar alohida `payments` collectionda saqlanadi. Har bir yozuvda `customer
 
 Keyingi tolovda `forMonth` yuborilmaydi (yoki null); qiymat yuborilsa 400. `POST /customers/1/payments` ga `{"amount":2500000,"method":"cash"}` yuboriladi. `paidAt` pul qabul qilingan sanani saqlaydi. Pul eng eski qoplanmagan oydan boshlab taqsimlanadi: fevral 1 mln, mart 1 mln, aprel 500 ming. `GET /customers?paymentMonth=2026-04` endi `allocations.month` boyicha filtrlaydi. Eski `forMonth` qiymatlari tarixiy metadata, hisobga tasir qilmaydi.
 
-Oddiy keyingi to‘lov `POST /customers/{mijoz_id}/payments` orqali avvalgidek bajariladi; body ichida `dailyPlanId` yuborilmaydi. Kunlik reja orqali to‘lov uchun alohida `POST /daily-plans/{planId}/customers/{mijoz_id}/payments` ishlatiladi. Uning body maydonlari oddiy to‘lov bilan bir xil (`amount`, `method`,  usulga tegishli maydonlar); reja ID si URLda bo‘ladi. Bunday to‘lov faqat reja ochiq, reja sanasi bugungi Toshkent kuni va mijoz reja hududida bo‘lsa qabul qilinadi. Oddiy to‘lovning `dailyPlanId` qiymati javobda `null` bo‘ladi.
+Tolov yozish uchun `POST /customers/{mijoz_id}/payments` ishlatiladi. Backend mos ochiq rejani ozi topadi. Eski `POST /daily-plans/{planId}/customers/{mijoz_id}/payments` ham shu avtomatik qoida bilan ishlaydi; URLdagi ID reja tanlashni majburlamaydi. Bodyga dailyPlanId yuborilmaydi. Ikkala yolda bir xil Idempotency-Key va body bitta tolovni takror yozmaydi.
 
 Mahsulotning `universalId` maydoni `UD-YYMMDDNNN` ko‘rinishida avtomatik beriladi: masalan, `UD-261015001`. Sana Toshkent vaqti bo‘yicha olinadi, tartib raqami har kuni `001`dan boshlanadi; `099`dan keyin `100`, `999`dan keyin `1000` bo‘ladi. U barcha mahsulot GET javoblarida va yaratish/yangilash javoblarida qaytadi; mavjud MongoDB `id` ham saqlanadi. `GET /products/search?search=UD-261015001` bilan qidirish mumkin. `npm run migrate:product-ids` mavjud mahsulotlarni yaratilgan sanasi bo‘yicha raqamlaydi; server ishga tushganda ham tekshiriladi.
 

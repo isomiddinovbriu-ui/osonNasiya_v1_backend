@@ -9,6 +9,7 @@ const { syncPaymentAllocations } = require('../payments/payment-allocations');
 const { localDate } = require('../reports/reports.service');
 const { scheduleSummary, paymentTiming, paymentsWithSchedule } = require('../payments/payment-schedule');
 const { withRollback } = require('./rollback');
+const { attachPaymentToDailyPlan } = require('../collections/daily-plans.service');
 const { customerNotificationSnapshot, notifyCustomerAction } = require('../notifications/customer-notifications.service');
 
 const CREATOR_ROLES = new Set(['org_admin', 'employee']);
@@ -450,6 +451,8 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
           customerAudit._id = new ObjectId();
           await recordCustomerAction(step, customerAudit, savedCustomer, actor);
           if (initialPayment) {
+            const planId = await attachPaymentToDailyPlan(dailyPlans, initialPayment, savedCustomer, step);
+            if (planId) initialPayment.dailyPlanId = planId;
             await step(() => payments.insertOne({ ...initialPayment, customerId: result.insertedId, mijoz_id: document.mijoz_id }),
               () => payments.deleteOne({ _id: initialPayment._id }));
             const paymentAudit = auditEntry({ action: 'payment.created', customer: savedCustomer, payment: initialPayment, actor, createdAt,
@@ -641,11 +644,11 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
     }
     const actorId = res.locals.currentUser._id;
     const mijozId = Number(req.params.mijoz_id);
-    const requestHash = idempotencyKey ? paymentRequestHash(jwtSecret, mijozId,
-      dailyPlanId === undefined ? req.body : { ...req.body, dailyPlanId }) : null;
+    const requestHash = idempotencyKey ? paymentRequestHash(jwtSecret, mijozId, req.body) : null;
     const requestFilter = idempotencyKey ? { actorId, key: idempotencyKey } : null;
     function replay(existing) {
-      if (existing.requestHash !== requestHash) return res.status(409).json({ message: 'Idempotency-Key boshqa so‘rov uchun ishlatilgan.' });
+      const legacyHash = dailyPlanId === undefined ? null : paymentRequestHash(jwtSecret, mijozId, { ...req.body, dailyPlanId });
+      if (existing.requestHash !== requestHash && (!legacyHash || existing.requestHash !== legacyHash)) return res.status(409).json({ message: 'Idempotency-Key boshqa so‘rov uchun ishlatilgan.' });
       if (!existing.response) return res.status(409).json({ message: 'To‘lov so‘rovi hali bajarilmoqda. Qayta urinib ko‘ring.' });
       res.set('Idempotency-Replayed', 'true');
       return res.status(201).json(existing.response);
@@ -665,7 +668,7 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
         method,
         receivedBy: res.locals.currentUser._id,
         receivedByRole: res.locals.currentUser.activeMode ?? res.locals.currentUser.role,
-        ...(dailyPlanId !== undefined && { dailyPlanId: new ObjectId(dailyPlanId) }),
+
         paidAt: new Date(now()),
         forMonth: forMonth ?? null,
         status: 'active',
@@ -693,23 +696,8 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
             error.status = customer ? 409 : 404;
             throw error;
           }
-          if (payment.dailyPlanId) {
-            const plan = await dailyPlans.findOne({ _id: payment.dailyPlanId });
-            if (!plan) { const error = new Error('Kunlik reja topilmadi.'); error.status = 404; throw error; }
-            if (!plan.regionId.equals(updated.regionId)) {
-              const error = new Error('Mijoz boshqa hududdagi rejaga tegishli.'); error.status = 409; throw error;
-            }
-            const planUpdate = await step(() => dailyPlans.updateOne(
-              { _id: payment.dailyPlanId, date: localDate(payment.paidAt), status: 'open' },
-              { $push: { payments: { paymentId: payment._id, customerId: updated._id,
-                mijoz_id: updated.mijoz_id, amount, receivedBy: actorId, paidAt: payment.paidAt,
-                status: 'active' } }, $inc: { paymentCount: 1, totalAmount: amount } }),
-              () => dailyPlans.updateOne({ _id: payment.dailyPlanId, 'payments.paymentId': payment._id },
-                { $pull: { payments: { paymentId: payment._id } }, $inc: { paymentCount: -1, totalAmount: -amount } }));
-            if (planUpdate.matchedCount !== 1) {
-              const error = new Error('Reja yopilgan yoki bugungi kunga tegishli emas.'); error.status = 409; throw error;
-            }
-          }
+          const linkedPlanId = await attachPaymentToDailyPlan(dailyPlans, payment, updated, step);
+          if (linkedPlanId) payment.dailyPlanId = linkedPlanId;
           await step(() => payments.insertOne({ ...payment, customerId: updated._id, mijoz_id: updated.mijoz_id }),
             () => payments.deleteOne({ _id: payment._id }));
           const allocationResult = await syncPaymentAllocations(updated, payments, step);

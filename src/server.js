@@ -11,6 +11,7 @@ const { migratePayments } = require('./modules/payments/payments.migrate');
 const { backfillPaymentAllocations } = require('./modules/payments/payment-allocations');
 const { seedPaymentApps } = require('./modules/payments/payment-apps.seed');
 const { closeExpiredPlans } = require('./modules/collections/daily-plans.api');
+const { prepareDailyPlanIndexes } = require('./modules/collections/daily-plans.service');
 const { prepareOrganizationIndexes } = require('./modules/organizations/organizations.indexes');
 
 async function start() {
@@ -69,8 +70,7 @@ async function start() {
     await paymentVoidRequests.createIndex({ paymentId: 1 },
       { unique: true, partialFilterExpression: { status: 'pending' } });
     await dailyPlans.createIndex({ ownerId: 1, date: -1, regionId: 1 });
-    await dailyPlans.createIndex({ regionDateKey: 1 },
-      { unique: true, partialFilterExpression: { regionDateKey: { $exists: true } } });
+    await prepareDailyPlanIndexes(dailyPlans);
     await payments.createIndex({ dailyPlanId: 1, paidAt: 1 });
     await closeExpiredPlans(dailyPlans, new Date());
     await auditLogs.createIndex({ mijoz_id: 1, createdAt: -1, _id: -1 });

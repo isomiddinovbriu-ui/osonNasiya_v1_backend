@@ -3071,28 +3071,90 @@
     },
     "/customers/{mijoz_id}/payments": {
       "post": {
-        "tags": ["Payments"],
+        "tags": [
+          "Payments"
+        ],
         "summary": "Mijozning keyingi to'lovini yozish",
-        "description": "Oddiy tolov yozuvi: pul paidAt sanasida tushum boladi, allocations esa eng eski tolanmagan oydan keyingi oylarga taqsimlanadi. forMonth yuborilmaydi. Qolgan qarzdan ortiq summa rad etiladi. Idempotency-Key bilan takroriy sorov avvalgi javobni qaytaradi. Rejaga boglanmaydi.",
-        "security": [{ "bearerAuth": [] }],
+        "description": "Tolov eng eski qarzdan taqsimlanadi, pul paidAt sanasida tushum. Har qanday sahifadan yozilganda mos ochiq shaxsiy hudud rejasi avtomatik topiladi. Reja bolmasa tolov oddiy saqlanadi. forMonth va dailyPlanId body orqali tanlanmaydi. Idempotency-Key tavsiya qilinadi.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "parameters": [
-          { "name": "mijoz_id", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } },
-          { "name": "Idempotency-Key", "in": "header", "required": false, "description": "Har bir yangi to'lov uchun yangi noyob kalit (masalan, UUID). Qayta urinishda aynan shu kalit va JSON mazmunini yuboring. 8–128 belgi: harf, raqam, nuqta, tire, pastki chiziq yoki ikki nuqta.", "schema": { "type": "string", "minLength": 8, "maxLength": 128, "pattern": "^[A-Za-z0-9._:-]+$" } }
+          {
+            "name": "mijoz_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Har bir yangi to'lov uchun yangi noyob kalit (masalan, UUID). Qayta urinishda aynan shu kalit va JSON mazmunini yuboring. 8–128 belgi: harf, raqam, nuqta, tire, pastki chiziq yoki ikki nuqta.",
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9._:-]+$"
+            }
+          }
         ],
         "requestBody": {
           "required": true,
-          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AddPaymentRequest" } } }
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddPaymentRequest"
+              }
+            }
+          }
         },
         "responses": {
           "201": {
             "description": "To'lov yozildi yoki oldingi 201 javob qaytarildi; takrorda Idempotency-Replayed: true header bor",
-            "headers": { "Idempotency-Replayed": { "description": "Bir xil so'rovning takroriy javobida true", "schema": { "type": "string", "enum": ["true"] } } },
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AddPaymentResponse" } } }
+            "headers": {
+              "Idempotency-Replayed": {
+                "description": "Bir xil so'rovning takroriy javobida true",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "true"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddPaymentResponse"
+                }
+              }
+            }
           },
-          "400": { "$ref": "#/components/responses/BadRequest" },
-          "401": { "$ref": "#/components/responses/Unauthorized" },
-          "404": { "$ref": "#/components/responses/CustomerNotFound" },
-          "409": { "description": "Summa qolgan qarzdan katta yoki kalit boshqa so'rov uchun ishlatilgan", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/CustomerNotFound"
+          },
+          "409": {
+            "description": "Summa qolgan qarzdan katta yoki kalit boshqa so'rov uchun ishlatilgan",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -3843,7 +3905,8 @@
           "409": {
             "description": "Reja allaqachon ochiq yoki boshqa yig'uvchiga tegishli"
           }
-        }
+        },
+        "description": "Yiguvchi hudud va sana boyicha oz rejasini ochadi. Bir xodimda bir hudud va sana uchun bitta reja. Boshqa xodimlar shu hudud va kunda alohida reja ochadi. Bir xodim bir nechta hududni rejalashtirishi mumkin. date berilmasa bugun (Asia/Tashkent). Yopiq reja qayta ochilsa oldingi tolovlar saqlanadi, openedAt yangilanadi."
       },
       "get": {
         "tags": [
@@ -3901,7 +3964,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Yiguvchi oz rejalarini, boshliq oz tashkilotini, super admin barcha yoki tanlangan tashkilotni koradi. Eski kun rejalari yopiq. Jami faqat rejaga biriktirilgan faol tolovlardan hisoblanadi."
       }
     },
     "/daily-plans/{id}": {
@@ -4011,25 +4075,140 @@
     },
     "/daily-plans/{planId}/customers/{mijoz_id}/payments": {
       "post": {
-        "tags": ["Payments", "Collections"],
-        "summary": "Kunlik reja orqali mijoz to'lovini yozish",
-        "description": "Body oddiy to'lov bilan bir xil. Reja ID si URLda beriladi. Reja ochiq, bugungi Toshkent sanasida va mijoz hududiga tegishli bo'lishi kerak. Idempotency-Key bir xil xodimning oddiy va reja orqali to'lovlarida takror ishlatilmaydi.",
-        "security": [{ "bearerAuth": [] }],
-        "parameters": [
-          { "name": "planId", "in": "path", "required": true, "schema": { "type": "string", "pattern": "^[a-fA-F0-9]{24}$" } },
-          { "name": "mijoz_id", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } },
-          { "name": "Idempotency-Key", "in": "header", "schema": { "type": "string", "minLength": 8, "maxLength": 128 } }
+        "tags": [
+          "Payments",
+          "Collections"
         ],
-        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AddPaymentRequest" } } } },
+        "summary": "Kunlik reja orqali mijoz to'lovini yozish",
+        "description": "Moslik uchun saqlangan tolov yoli. URLdagi planId tolovni majburan biriktirmaydi. Backend qabul qilgan xodim, mijoz hududi, paidAt sanasi va ochiq rejani ozi tekshiradi. Mos reja bolsa biriktiriladi, bolmasa oddiy yoziladi. Yopiq yoki boshqa xodim rejasi tolovni bloklamaydi. Oddiy endpoint bilan bir xil Idempotency-Key va body takror tolov yaratmaydi.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "planId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{24}$"
+            }
+          },
+          {
+            "name": "mijoz_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddPaymentRequest"
+              }
+            }
+          }
+        },
         "responses": {
-          "201": { "description": "Rejaga bog'langan to'lov yozildi", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AddPaymentResponse" } } } },
-          "400": { "$ref": "#/components/responses/BadRequest" }, "403": { "$ref": "#/components/responses/Forbidden" },
-          "404": { "$ref": "#/components/responses/CustomerNotFound" }, "409": { "$ref": "#/components/responses/Conflict" }
+          "201": {
+            "description": "Rejaga bog'langan to'lov yozildi",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddPaymentResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/CustomerNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
         }
       }
     },
-    "/daily-plans/{id}/close": { "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }], "post": { "tags": ["Collections"], "summary": "Rejani egasi shu kuni yopadi", "security": [{ "bearerAuth": [] }], "responses": { "200": { "description": "Reja yopildi" } } } },
-    "/daily-plans/{id}/reopen": { "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }], "post": { "tags": ["Collections"], "summary": "Rejani egasi shu kuni qayta ochadi", "security": [{ "bearerAuth": [] }], "responses": { "200": { "description": "Reja ochildi" } } } },
+    "/daily-plans/{id}/close": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "tags": [
+          "Collections"
+        ],
+        "summary": "Rejani egasi shu kuni yopadi",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Reja yopildi"
+          }
+        },
+        "description": "Reja egasi yiguvchi rolida shu kundagi rejasini yopadi. Keyingi tolovlar bloklanmaydi, mos ochiq reja bolmasa oddiy yoziladi. Kun tugagach avtomatik yopilish amal qiladi."
+      }
+    },
+    "/daily-plans/{id}/reopen": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "post": {
+        "tags": [
+          "Collections"
+        ],
+        "summary": "Rejani egasi shu kuni qayta ochadi",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Reja ochildi"
+          }
+        },
+        "description": "Faqat reja egasi va shu kuni. Oldingi tolovlar saqlanadi, openedAt yangilanadi. Oldin yoki yopiq davrda olingan pullar qayta biriktirilmaydi."
+      }
+    },
     "/payments/{paymentId}/void-requests": {
       "parameters": [
         {
@@ -5694,7 +5873,41 @@
       "DashboardSales": { "type": "object", "required": ["scope", "asOfDate", "timezone", "soldAmount", "salesCount", "fullyPaidCount", "remainingAmount", "remainingCustomerCount", "month", "today"], "properties": { "scope": { "type": "string", "enum": ["all", "me", "filtered"] }, "asOfDate": { "type": "string", "format": "date" }, "timezone": { "type": "string", "enum": ["Asia/Tashkent"] }, "soldAmount": { "type": "integer" }, "salesCount": { "type": "integer" }, "fullyPaidCount": { "type": "integer" }, "remainingAmount": { "type": "integer" }, "remainingCustomerCount": { "type": "integer" }, "month": { "allOf": [{ "$ref": "#/components/schemas/DashboardPeriod" }, { "type": "object", "required": ["month"], "properties": { "month": { "type": "string" } } }] }, "today": { "allOf": [{ "$ref": "#/components/schemas/DashboardPeriod" }, { "type": "object", "required": ["date"], "properties": { "date": { "type": "string", "format": "date" } } }] } } },
       "DashboardSalesPayment": { "type": "object", "required": ["paymentId", "customerId", "mijoz_id", "customerName", "phoneNumber", "addPhoneNumber", "type", "amount", "forMonth", "paidAt", "category"], "properties": { "paymentId": { "type": "string" }, "customerId": { "type": "string" }, "mijoz_id": { "type": "integer" }, "customerName": { "type": "string" }, "phoneNumber": { "type": "string", "nullable": true }, "addPhoneNumber": { "type": "string", "nullable": true }, "type": { "type": "string", "enum": ["initial", "installment"] }, "amount": { "type": "integer" }, "forMonth": { "type": "string", "nullable": true }, "paidAt": { "type": "string", "format": "date-time" }, "category": { "type": "string", "enum": ["current_month", "other_month", "initial", "unassigned"] } } },
       "DashboardSalesPayments": { "type": "object", "required": ["scope", "timezone", "month", "category", "total", "page", "limit", "payments"], "properties": { "scope": { "type": "string", "enum": ["all", "me", "filtered"] }, "timezone": { "type": "string", "enum": ["Asia/Tashkent"] }, "month": { "type": "string" }, "category": { "type": "string", "enum": ["installment", "current_month", "other_month", "initial", "unassigned"] }, "total": { "type": "integer" }, "page": { "type": "integer" }, "limit": { "type": "integer" }, "payments": { "type": "array", "items": { "$ref": "#/components/schemas/DashboardSalesPayment" } } } },
-      "DashboardCollectionPeriod": { "type": "object", "required": ["amount", "paymentCount", "customerCount", "initialAmount", "installmentAmount"], "properties": { "amount": { "type": "integer" }, "paymentCount": { "type": "integer" }, "customerCount": { "type": "integer" }, "initialAmount": { "type": "integer" }, "installmentAmount": { "type": "integer" } } },
+      "DashboardCollectionPeriod": {
+        "type": "object",
+        "required": [
+          "amount",
+          "paymentCount",
+          "customerCount",
+          "initialAmount",
+          "installmentAmount"
+        ],
+        "properties": {
+          "amount": {
+            "type": "integer"
+          },
+          "paymentCount": {
+            "type": "integer"
+          },
+          "customerCount": {
+            "type": "integer"
+          },
+          "initialAmount": {
+            "type": "integer"
+          },
+          "installmentAmount": {
+            "type": "integer"
+          },
+          "plannedAmount": {
+            "type": "integer",
+            "description": "amount ichidagi rejali faol tushum"
+          },
+          "unplannedAmount": {
+            "type": "integer",
+            "description": "amount ichidagi rejadan tashqari faol tushum"
+          }
+        }
+      },
       "DashboardCollections": { "type": "object", "required": ["scope", "timezone", "allTime", "month", "today"], "properties": { "scope": { "type": "string", "enum": ["all", "me", "filtered"] }, "timezone": { "type": "string", "enum": ["Asia/Tashkent"] }, "allTime": { "$ref": "#/components/schemas/DashboardCollectionPeriod" }, "month": { "allOf": [{ "$ref": "#/components/schemas/DashboardCollectionPeriod" }, { "type": "object", "required": ["month"], "properties": { "month": { "type": "string" } } }] }, "today": { "allOf": [{ "$ref": "#/components/schemas/DashboardCollectionPeriod" }, { "type": "object", "required": ["date"], "properties": { "date": { "type": "string", "format": "date" } } }] } } },
       "DashboardCollectionPayment": { "type": "object", "required": ["paymentId", "customerId", "mijoz_id", "customerName", "phoneNumber", "addPhoneNumber", "type", "amount", "forMonth", "paidAt"], "properties": { "paymentId": { "type": "string" }, "customerId": { "type": "string" }, "mijoz_id": { "type": "integer", "nullable": true }, "customerName": { "type": "string", "nullable": true }, "phoneNumber": { "type": "string", "nullable": true }, "addPhoneNumber": { "type": "string", "nullable": true }, "type": { "type": "string", "enum": ["initial", "installment"] }, "amount": { "type": "integer" }, "forMonth": { "type": "string", "nullable": true }, "paidAt": { "type": "string", "format": "date-time" } } },
       "DashboardCollectionPayments": { "type": "object", "required": ["scope", "timezone", "date", "category", "total", "page", "limit", "payments"], "properties": { "scope": { "type": "string", "enum": ["all", "me", "filtered"] }, "timezone": { "type": "string", "enum": ["Asia/Tashkent"] }, "date": { "type": "string", "format": "date" }, "category": { "type": "string", "enum": ["all", "initial", "installment"] }, "total": { "type": "integer" }, "page": { "type": "integer" }, "limit": { "type": "integer" }, "payments": { "type": "array", "items": { "$ref": "#/components/schemas/DashboardCollectionPayment" } } } },
@@ -6588,13 +6801,103 @@
           } }
         ]
       },
-      "DailyPlan": { "type": "object", "required": ["id", "regionId", "ownerId", "date", "status", "createdAt", "paymentCount", "totalAmount", "payments"], "properties": {
-        "id": { "type": "string" }, "regionId": { "type": "string" }, "ownerId": { "type": "string" },
-        "date": { "type": "string", "format": "date" }, "status": { "type": "string", "enum": ["open", "closed"] },
-        "createdAt": { "type": "string", "format": "date-time" }, "closedAt": { "type": "string", "format": "date-time", "nullable": true },
-        "paymentCount": { "type": "integer" }, "totalAmount": { "type": "integer" },
-        "payments": { "type": "array", "items": { "type": "object", "properties": { "paymentId": { "type": "string" }, "customerId": { "type": "string" }, "mijoz_id": { "type": "integer" }, "amount": { "type": "integer" }, "receivedBy": { "type": "string" }, "paidAt": { "type": "string", "format": "date-time" }, "status": { "type": "string", "enum": ["active", "voided"] } } } }
-      } },
+      "DailyPlan": {
+        "type": "object",
+        "required": [
+          "id",
+          "regionId",
+          "ownerId",
+          "date",
+          "status",
+          "createdAt",
+          "paymentCount",
+          "totalAmount",
+          "payments"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "regionId": {
+            "type": "string"
+          },
+          "ownerId": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "closed"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "closedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "paymentCount": {
+            "type": "integer"
+          },
+          "totalAmount": {
+            "type": "integer"
+          },
+          "payments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "paymentId": {
+                  "type": "string"
+                },
+                "customerId": {
+                  "type": "string"
+                },
+                "mijoz_id": {
+                  "type": "integer"
+                },
+                "amount": {
+                  "type": "integer"
+                },
+                "receivedBy": {
+                  "type": "string"
+                },
+                "paidAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "active",
+                    "voided"
+                  ]
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "initial",
+                    "installment"
+                  ]
+                }
+              }
+            }
+          },
+          "openedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Oxirgi ochish vaqti; undan oldingi pullar biriktirilmaydi."
+          }
+        }
+      },
       "AddPaymentRequest": {
         "type": "object",
         "required": [

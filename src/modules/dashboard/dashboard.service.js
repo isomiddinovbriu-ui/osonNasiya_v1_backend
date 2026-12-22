@@ -40,6 +40,8 @@ function dueForPeriod(customer, month, cutoffDate, outstanding) {
 
 function addPayment(bucket, payment) {
   bucket.amount += payment.amount;
+  if (payment.dailyPlanId) bucket.plannedAmount += payment.amount;
+  else bucket.unplannedAmount += payment.amount;
   bucket.paymentCount++;
   bucket.customers.add(payment.customerId.toString());
   if (payment.type === 'initial') bucket.initialAmount += payment.amount;
@@ -82,11 +84,13 @@ function finishSalesPeriod(period, customerSets) {
 }
 
 function newBucket() {
-  return { amount: 0, paymentCount: 0, customers: new Set(), initialAmount: 0, installmentAmount: 0 };
+  return { amount: 0, paymentCount: 0, customers: new Set(), initialAmount: 0, installmentAmount: 0,
+    plannedAmount: 0, unplannedAmount: 0 };
 }
 
 function publicBucket(bucket) {
   return { amount: bucket.amount, paymentCount: bucket.paymentCount,
+    plannedAmount: bucket.plannedAmount, unplannedAmount: bucket.unplannedAmount,
     customerCount: bucket.customers.size, initialAmount: bucket.initialAmount,
     installmentAmount: bucket.installmentAmount };
 }

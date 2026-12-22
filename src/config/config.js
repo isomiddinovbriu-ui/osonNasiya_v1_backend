@@ -29,7 +29,7 @@ function readConfig(env = process.env) {
     throw new Error('MINIO_USE_SSL true yoki false bo‘lishi kerak.');
   }
 
-  return {
+  return { 
     port,
     mongoUri,
     jwtSecret,
