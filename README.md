@@ -186,6 +186,25 @@ Mahsulotning `universalId` maydoni `UD-YYMMDDNNN` ko‘rinishida avtomatik beril
 
 Mahsulot yaratishda `warrantyPeriod` majburiy: `1.6` — 1 yil 6 oy. 10 yoki 11 oy uchun `"1.10"` yoki `"1.11"` matnini yuboring. Maydonni `PATCH /products/{id}` orqali yangilash mumkin; eski mahsulotlarda javob qiymati `null` bo‘ladi.
 
+## Hudud bo‘yicha to‘lov bildirishnomalari
+
+Har bir yangi haqiqiy to‘lov (boshlang‘ich, oddiy, shaxsiy reja yoki boshliq rejasi orqali) tashkilot boshlig‘iga `payment.received` xabarini yaratadi. Bir to‘lov uchun bitta xabar; `Idempotency-Key` bilan qayta yuborish takrorlamaydi. Xabar yozilishi muvaffaqiyatsiz bo‘lsa, to‘lov/mijoz o‘zgarishlari mavjud kompensatsion rollback orqali qaytariladi. Xodimlar ushbu boshliq xabarlarini ko‘rmaydi.
+
+Ikki GET API:
+
+| API | Vazifasi va filtrlar |
+| --- | --- |
+| `GET /notifications/payments` | Boshliqning xabarlari. Ixtiyoriy `regionId`, `date=YYYY-MM-DD`, `is_read=true/false`, `page=1`, `limit=20` (maksimal 100) |
+| `GET /notifications/payments/:regionId/payments` | Hudud to‘lovlari. Ixtiyoriy `date=YYYY-MM-DD` (berilmasa bugun), `page`, `limit` |
+
+Bildirishnoma javobi `{notifications, total, unreadCount, page, limit}`. Har xabarda `id`, `type`, `paymentId`, `regionId`, `regionName`, `date`, `customerId`, `mijoz_id`, `customerName`, `amount`, `method`, `paymentType`, `actorId`, `actorName`, `actorRole`, `createdAt`, `assignmentId`, `assignmentContextId`, `assignmentWarning`, `paymentsUrl`, `recipientRole`, `is_read`, `readAt` bor. `paymentsUrl` masalan `/notifications/payments/<regionId>/payments?date=2026-12-22`; frontend shu manzilni ochadi. `total` filtrlangan son, `unreadCount` boshliqdagi barcha o‘qilmagan to‘lov xabarlari soni.
+
+Ro‘yxat javobi `{regionId, regionName, date, timezone, total, totalAmount, page, limit, payments}`. `totalAmount` sahifadagi emas, tanlangan hudud va kundagi barcha bekor qilinmagan to‘lovlar yig‘indisi. Har to‘lovda `paymentId`, `customerId`, `mijoz_id`, `customerName`, `amount`, `method`, `type`, `paidAt`, `receivedBy`, `receivedByName`, `receivedByRole`, `status`, `assignmentId`, `dailyPlanId`, `assignmentContextId`, `assignmentWarning` qaytadi. Sana `paidAt` bo‘yicha, `Asia/Tashkent` kun chegaralarida filtrlanadi; qarz qaysi oyga taqsimlanganiga bog‘liq emas. Bekor qilingan to‘lovlar kirmaydi, tahrirlangan summalar joriy qiymatida qaytadi. Boshliq faqat tashkilotini, `super_admin` hudud to‘lovlari ro‘yxatini o‘qiydi; shaxsiy bildirishnomalar faqat boshliq uchun.
+
+O‘qilganlik: `PATCH /notifications/payments/:id/read` → `{notification}`, `PATCH /notifications/payments/read-all` → `{markedCount}`; body `{}`. Boshqa boshliq xabariga kirish mumkin emas. Ro‘yxatni ochish avtomatik o‘qildi qilmaydi.
+
+Bildirishnoma to‘lov qabul qilingan paytdagi tarixiy ma’lumotni saqlaydi; keyingi tahrir/bekor qilish eski xabar summasini o‘zgartirmaydi. Jonli summalar uchun ikkinchi API ishlatiladi. Oldingi to‘lovlar ro‘yxatda mavjud, ammo eski to‘lovlar uchun yangi xabarlar ortga qarab yaratilmaydi. Yangi to‘lovlarda `payments.regionId` qabul paytidagi hududni saqlaydi; eski yozuvlarda hudud mijozdan olinadi. `payment_notifications` kolleksiyasi va indekslar server ishga tushganda yaratiladi. Test: `npm run test:payment-notifications`.
+
 ## Boshliq belgilaydigan rejalar
 
 Bu rejalar xodimning shaxsiy `/daily-plans` rejalaridan alohida. Boshliq bir hududga bir yoki bir nechta xodimni istalgan kelajak sanalariga yuboradi. Sana va vaqt chegaralari `Asia/Tashkent` bo‘yicha hisoblanadi. Hozircha avtomatik tavsiya algoritmi qo‘shilmagan.

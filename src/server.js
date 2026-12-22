@@ -33,6 +33,7 @@ async function start() {
     const payments = client.db().collection('payments');
     const paymentRequests = client.db().collection('payment_requests');
     const paymentVoidRequests = client.db().collection('payment_void_requests');
+    const paymentNotifications = client.db().collection('payment_notifications');
     const paymentEditNotifications = client.db().collection('payment_edit_notifications');
     const productNotifications = client.db().collection('product_notifications');
     const regionNotifications = client.db().collection('region_notifications');
@@ -88,6 +89,10 @@ async function start() {
     await auditLogs.createIndex({ mijoz_id: 1, createdAt: -1, _id: -1 });
     await auditLogs.createIndex({ entityType: 1, entityId: 1, createdAt: -1 });
     await auditLogs.createIndex({ organizationId: 1, entityType: 1, createdAt: -1, _id: -1 });
+    await paymentNotifications.createIndex({ organizationId: 1, recipientId: 1, createdAt: -1, _id: -1 });
+    await paymentNotifications.createIndex({ organizationId: 1, recipientId: 1, regionId: 1, date: 1 });
+    await paymentNotifications.createIndex({ organizationId: 1, paymentId: 1, recipientId: 1 }, { unique: true });
+    await payments.createIndex({ organizationId: 1, regionId: 1, paidAt: -1 });
     await paymentEditNotifications.createIndex({ createdAt: -1, _id: -1 });
     await paymentEditNotifications.createIndex({ is_read: 1, createdAt: -1, _id: -1 });
     await productNotifications.createIndex({ organizationId: 1, recipientId: 1, createdAt: -1, _id: -1 });
@@ -117,6 +122,7 @@ async function start() {
       payments,
       paymentRequests,
       paymentVoidRequests,
+      paymentNotifications,
       paymentEditNotifications,
       productNotifications,
       regionNotifications,

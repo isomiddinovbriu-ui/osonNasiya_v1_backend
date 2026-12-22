@@ -13,6 +13,8 @@ const { attachPaymentToDailyPlan } = require('../collections/daily-plans.service
 const { selectPaymentAssignment, recordClosedAssignmentPayment } = require('../collections/assignments.service');
 const { customerNotificationSnapshot, notifyCustomerAction } = require('../notifications/customer-notifications.service');
 
+const { notifyPaymentReceived } = require('../notifications/payment-notifications.service');
+
 const CREATOR_ROLES = new Set(['org_admin', 'employee']);
 const ID_FILTERS = ['regionId', 'groupId', 'sectionId', 'productId', 'createdBy', 'assignedTo', 'paymentId', 'receivedBy'];
 const TEXT_FILTERS = ['name', 'productName', 'description'];
@@ -268,7 +270,8 @@ function nearbyQuery(query) {
   return { lat, long, radiusMeters };
 }
 
-function registerCustomerRoutes(app, { authenticate, users, customers, payments, paymentApps, paymentRequests, paymentVoidRequests, paymentEditNotifications, customerNotifications, dailyPlans, assignments, assignmentEvents, assignmentNotifications, auditLogs, counters, regions, productCategories, products, jwtSecret, logger, now }) {
+function registerCustomerRoutes(app, { authenticate, users, customers, payments, paymentApps, paymentRequests, paymentVoidRequests, paymentNotifications, paymentEditNotifications, customerNotifications, dailyPlans, assignments, assignmentEvents, assignmentNotifications, auditLogs, counters, regions, productCategories, products, jwtSecret, logger, now }) {
+  const receiptNotificationDeps = { paymentNotifications, users, regions };
   const assignmentDeps = { assignments, assignmentEvents, assignmentNotifications, users, payments, now, logger };
   const publicCustomer = (customer) => presentCustomer(customer, new Date(now()));
 
@@ -461,6 +464,7 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
             await selectPaymentAssignment(assignmentDeps, initialPayment, savedCustomer, actor, req.body?.assignmentId, step);
             const planId = initialPayment.assignmentWarning ? null : await attachPaymentToDailyPlan(dailyPlans, initialPayment, savedCustomer, step);
             if (planId) initialPayment.dailyPlanId = planId;
+            await notifyPaymentReceived(receiptNotificationDeps, step, initialPayment, savedCustomer, actor);
             await step(() => payments.insertOne({ ...initialPayment, customerId: result.insertedId, mijoz_id: document.mijoz_id }),
               () => payments.deleteOne({ _id: initialPayment._id }));
             const paymentAudit = auditEntry({ action: 'payment.created', customer: savedCustomer, payment: initialPayment, actor, createdAt,
@@ -712,6 +716,7 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
           await selectPaymentAssignment(assignmentDeps, payment, updated, res.locals.currentUser, selectedAssignmentId, step);
           const linkedPlanId = payment.assignmentWarning ? null : await attachPaymentToDailyPlan(dailyPlans, payment, updated, step);
           if (linkedPlanId) payment.dailyPlanId = linkedPlanId;
+          await notifyPaymentReceived(receiptNotificationDeps, step, payment, updated, res.locals.currentUser);
           await step(() => payments.insertOne({ ...payment, customerId: updated._id, mijoz_id: updated.mijoz_id }),
             () => payments.deleteOne({ _id: payment._id }));
           const allocationResult = await syncPaymentAllocations(updated, payments, step);

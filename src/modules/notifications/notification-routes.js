@@ -9,7 +9,7 @@ function readUpdate(role, date) {
   return { $set: role === 'org_admin' ? { is_read: true, readAt: date } : { [`readByRole.${role}`]: date } };
 }
 
-function registerNotificationRoutes(app, { authenticate, notifications, now, path, present }) {
+function registerNotificationRoutes(app, { authenticate, notifications, now, path, present, queryKeys = [], queryFilter = () => ({}) }) {
   function publicNotification(row, role) {
     const readAt = role === 'org_admin' ? row.readAt : row.readByRole?.[role] ?? null;
     return { ...present(row), recipientRole: role, is_read: role === 'org_admin' ? row.is_read : readAt !== null, readAt };
@@ -28,7 +28,7 @@ function registerNotificationRoutes(app, { authenticate, notifications, now, pat
 
   app.get(path, authenticate, recipient, async (req, res) => {
     const { page = '1', limit = '20', is_read } = req.query;
-    if (Object.keys(req.query).some((key) => !['page', 'limit', 'is_read'].includes(key)) ||
+    if (Object.keys(req.query).some((key) => !['page', 'limit', 'is_read', ...queryKeys].includes(key)) ||
         typeof page !== 'string' || typeof limit !== 'string' ||
         !/^[1-9]\d*$/.test(page) || !/^[1-9]\d*$/.test(limit) ||
         !Number.isSafeInteger(Number(page)) || !Number.isSafeInteger(Number(limit)) || Number(limit) > 100 ||
@@ -38,7 +38,7 @@ function registerNotificationRoutes(app, { authenticate, notifications, now, pat
     }
     const own = { recipientId: res.locals.currentUser._id };
     const role = res.locals.notificationRole;
-    const filter = { ...own, ...(is_read !== undefined && readFilter(role, is_read === 'true')) };
+    const filter = { ...queryFilter(req.query), ...own, ...(is_read !== undefined && readFilter(role, is_read === 'true')) };
     const [total, unreadCount, rows] = await Promise.all([
       notifications.countDocuments(filter),
       notifications.countDocuments({ ...own, ...readFilter(role, false) }),

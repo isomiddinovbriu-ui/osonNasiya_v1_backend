@@ -61,6 +61,271 @@
     }
   ],
   "paths": {
+    "/notifications/payments": {
+      "get": {
+        "tags": [
+          "Payments"
+        ],
+        "summary": "Boshliq uchun har bir yangi tolov bildirishnomasi",
+        "description": "Only org_admin personal notifications. Initial and installment receipts create one immutable snapshot each, including regional link. No backfill for old receipts. Query date uses Asia/Tashkent receipt day. unreadCount is global to this recipient.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "regionId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{24}$"
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "is_read",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentReceivedNotifications"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid ID/date/pagination/filter"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found within organization"
+          }
+        }
+      }
+    },
+    "/notifications/payments/{regionId}/payments": {
+      "get": {
+        "tags": [
+          "Payments"
+        ],
+        "summary": "Hududdagi kunlik haqiqiy tolovlar royxati",
+        "description": "Org admin sees own organization. Super admin may read. date defaults to today in Asia/Tashkent. Includes initial and installment receipts, excludes voided, uses current edited amounts. New receipts retain their region snapshot; old receipts use customer region. Opening this URL does not mark notification read.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "regionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{24}$"
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "description": "Default: today in Asia/Tashkent"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegionalReceipts"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid ID/date/pagination/filter"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found within organization"
+          }
+        }
+      }
+    },
+    "/notifications/payments/{id}/read": {
+      "patch": {
+        "tags": [
+          "Payments"
+        ],
+        "summary": "Bitta tolov bildirishnomasini oqildi qilish",
+        "description": "Only the recipient org_admin may mark their own notification. Does not change another owner.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{24}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "notification": {
+                      "$ref": "#/components/schemas/PaymentReceivedNotification"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid ID/date/pagination/filter"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found within organization"
+          }
+        }
+      }
+    },
+    "/notifications/payments/read-all": {
+      "patch": {
+        "tags": [
+          "Payments"
+        ],
+        "summary": "Boshliqning barcha tolov xabarlarini oqildi qilish",
+        "description": "Only this recipient, all regions/dates.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "markedCount": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid ID/date/pagination/filter"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found within organization"
+          }
+        }
+      }
+    },
     "/assignments": {
       "post": {
         "tags": [
@@ -6143,6 +6408,256 @@
       }
     },
     "schemas": {
+    "PaymentReceivedNotification": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{24}$"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "payment.received"
+          ]
+        },
+        "paymentId": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{24}$"
+        },
+        "regionId": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{24}$"
+        },
+        "regionName": {
+          "type": "string",
+          "nullable": true
+        },
+        "date": {
+          "type": "string",
+          "format": "date"
+        },
+        "customerId": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{24}$"
+        },
+        "mijoz_id": {
+          "type": "integer"
+        },
+        "customerName": {
+          "type": "string"
+        },
+        "amount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "method": {
+          "$ref": "#/components/schemas/PaymentMethod"
+        },
+        "paymentType": {
+          "type": "string",
+          "enum": [
+            "initial",
+            "installment"
+          ]
+        },
+        "actorId": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{24}$"
+        },
+        "actorName": {
+          "type": "string",
+          "nullable": true
+        },
+        "actorRole": {
+          "type": "string"
+        },
+        "assignmentId": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{24}$",
+          "nullable": true
+        },
+        "assignmentContextId": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{24}$",
+          "nullable": true
+        },
+        "assignmentWarning": {
+          "type": "string",
+          "nullable": true
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "paymentsUrl": {
+          "type": "string",
+          "description": "GET /notifications/payments/<regionId>/payments?date=YYYY-MM-DD"
+        },
+        "recipientRole": {
+          "type": "string",
+          "enum": [
+            "org_admin"
+          ]
+        },
+        "is_read": {
+          "type": "boolean"
+        },
+        "readAt": {
+          "type": "string",
+          "format": "date-time",
+          "nullable": true
+        }
+      }
+    },
+    "PaymentReceivedNotifications": {
+      "type": "object",
+      "properties": {
+        "notifications": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/PaymentReceivedNotification"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unreadCount": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "All unread receipts for this boss, independent of list filters"
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "RegionalReceipt": {
+      "type": "object",
+      "properties": {
+        "paymentId": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{24}$"
+        },
+        "customerId": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{24}$",
+          "nullable": true
+        },
+        "mijoz_id": {
+          "type": "integer",
+          "nullable": true
+        },
+        "customerName": {
+          "type": "string",
+          "nullable": true
+        },
+        "amount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "method": {
+          "$ref": "#/components/schemas/PaymentMethod"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "initial",
+            "installment"
+          ]
+        },
+        "paidAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "receivedBy": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{24}$",
+          "nullable": true
+        },
+        "receivedByName": {
+          "type": "string",
+          "nullable": true
+        },
+        "receivedByRole": {
+          "type": "string",
+          "nullable": true
+        },
+        "status": {
+          "type": "string"
+        },
+        "assignmentId": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{24}$",
+          "nullable": true
+        },
+        "dailyPlanId": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{24}$",
+          "nullable": true
+        },
+        "assignmentContextId": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{24}$",
+          "nullable": true
+        },
+        "assignmentWarning": {
+          "type": "string",
+          "nullable": true
+        }
+      }
+    },
+    "RegionalReceipts": {
+      "type": "object",
+      "properties": {
+        "regionId": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{24}$"
+        },
+        "regionName": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string",
+          "format": "date"
+        },
+        "timezone": {
+          "type": "string",
+          "enum": [
+            "Asia/Tashkent"
+          ]
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "totalAmount": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Total of all matching active receipts, not just this page"
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "payments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/RegionalReceipt"
+          }
+        }
+      }
+    },
     "AssignmentParticipant": {
       "type": "object",
       "properties": {
