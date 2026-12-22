@@ -10,7 +10,7 @@ function registerReportRoutes(app, { authenticate, customers, payments, regions,
       const byId = new Map(batch.map((customer) => [customer._id.toString(), []]));
       const rows = payments.find({ customerId: { $in: batch.map((customer) => customer._id) },
         type: 'installment', status: { $ne: 'voided' } },
-      { projection: { customerId: 1, type: 1, amount: 1, forMonth: 1, paidAt: 1 } });
+      { projection: { customerId: 1, type: 1, amount: 1, forMonth: 1, allocations: 1, allocationVersion: 1, paidAt: 1 } });
       for await (const payment of rows) {
         byId.get(payment.customerId?.toString())?.push(payment);
       }

@@ -42,7 +42,7 @@ function installmentDueDate(createdDate, installment, paymentDay) {
   return `${dueYear}-${String(dueMonth).padStart(2, '0')}-${String(Math.min(paymentDay ?? day, lastDay)).padStart(2, '0')}`;
 }
 
-function overdueAmount(customer, asOfDate) {
+function overdueAmount(customer, asOfDate, remaining) {
   if (!Number.isSafeInteger(customer.totalPrice) || !Number.isSafeInteger(customer.downPayment) ||
       !Number.isSafeInteger(customer.totalPaid) || !Number.isSafeInteger(customer.remainingBalance) ||
       !Number.isInteger(customer.termMonths) || customer.termMonths < 1 || customer.termMonths > 120 ||
@@ -50,6 +50,11 @@ function overdueAmount(customer, asOfDate) {
       customer.downPayment < 0 || customer.downPayment > customer.totalPrice ||
       customer.totalPaid < customer.downPayment || customer.remainingBalance < 0 ||
       customer.totalPaid + customer.remainingBalance !== customer.totalPrice) return null;
+  if (remaining) {
+    const created = localDate(customer.createdAt);
+    return [...remaining.entries()].reduce((sum, [month, amount], index) =>
+      sum + (installmentDueDate(created, index + 1, customer.paymentDay) <= asOfDate ? amount : 0), 0);
+  }
   const financed = customer.totalPrice - customer.downPayment;
   const elapsed = dueMonths(localDate(customer.createdAt), asOfDate, customer.termMonths, customer.paymentDay);
   const scheduled = Number(BigInt(financed) * BigInt(elapsed) / BigInt(customer.termMonths));
@@ -76,8 +81,8 @@ function monthlyExpected(customer, month) {
   return { amount: throughMonth - throughPrevious, throughMonth };
 }
 
-function collectionWorkItem(customer, asOfDate) {
-  const overdue = overdueAmount(customer, asOfDate);
+function collectionWorkItem(customer, asOfDate, remaining) {
+  const overdue = overdueAmount(customer, asOfDate, remaining);
   if (overdue === null || customer.remainingBalance <= 0) return null;
   const financed = customer.totalPrice - customer.downPayment;
   const installmentPaid = customer.totalPaid - customer.downPayment;
@@ -86,7 +91,8 @@ function collectionWorkItem(customer, asOfDate) {
   let dueDate = null;
   for (let month = 1; month <= customer.termMonths; month++) {
     const cumulative = Number(BigInt(financed) * BigInt(month) / BigInt(customer.termMonths));
-    if (cumulative > installmentPaid) {
+    const monthKey = installmentDueDate(createdDate, month, customer.paymentDay).slice(0, 7);
+    if (remaining ? (remaining.get(monthKey) ?? 0) > 0 : cumulative > installmentPaid) {
       dueDate = installmentDueDate(createdDate, month, customer.paymentDay);
       break;
     }

@@ -61,6 +61,66 @@
     }
   ],
   "paths": {
+    "/customers/{mijoz_id}/payment-schedule": {
+      "get": {
+        "tags": [
+          "Payments"
+        ],
+        "summary": "Mijozning oylar kesimidagi tolov jadvali",
+        "description": "Read-only month capacities, due dates and remaining amounts. paymentId optionally releases only this receipt for editing. Must be an active installment receipt belonging to this customer and employee, or org admin. Staff in seller/collector mode can read customer schedules; another work mode may only preview their own existing payment. All data is tenant scoped; super admin read supported. Initial receipts are separate down payments and never allocated to installment months.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "mijoz_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "paymentId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{24}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Month schedule",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerPaymentSchedule"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid query"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Not authorized"
+          },
+          "404": {
+            "description": "Customer or owned active installment receipt not found"
+          },
+          "409": {
+            "description": "Stored allocation conflicts with contract"
+          }
+        }
+      }
+    },
     "/reports/my-sales": {
       "get": {
         "tags": [
@@ -1218,7 +1278,7 @@
           "Payments"
         ],
         "summary": "Boshliq rejasi sahifasidan tolov qabul qilish",
-        "description": "Tolov eng eski qarzdan taqsimlanadi, pul paidAt sanasida tushum. Har qanday sahifadan yozilganda mos ochiq shaxsiy hudud rejasi avtomatik topiladi. Reja bolmasa tolov oddiy saqlanadi. forMonth va dailyPlanId body orqali tanlanmaydi. Idempotency-Key tavsiya qilinadi. Bitta mos boshlangan boshliq rejasi avtomatik topiladi; bir nechta bolsa 409 ASSIGNMENT_SELECTION_REQUIRED va assignments variantlari qaytadi. assignmentId bilan tanlang. finishedAt biriktirishni toxtatmaydi. Boshliq yopgan rejadan aniq yuborilgan tolov oddiy tushum boladi, assignmentContextId/assignmentWarning va alohida notification/tarix saqlanadi.",
+        "description": "Pul paidAt sanasida tushum; oylar xodim tanlagan taqsimot boyicha yopiladi. Har qanday sahifadan yozilganda mos ochiq shaxsiy hudud rejasi avtomatik topiladi. Reja bolmasa tolov oddiy saqlanadi. dailyPlanId body orqali tanlanmaydi. Idempotency-Key tavsiya qilinadi. Bitta mos boshlangan boshliq rejasi avtomatik topiladi; bir nechta bolsa 409 ASSIGNMENT_SELECTION_REQUIRED va assignments variantlari qaytadi. assignmentId bilan tanlang. finishedAt biriktirishni toxtatmaydi. Boshliq yopgan rejadan aniq yuborilgan tolov oddiy tushum boladi, assignmentContextId/assignmentWarning va alohida notification/tarix saqlanadi. allocationMode is mandatory for new installment receipts. manual: allocations [{month,amount}], exact sum. selected_month: forMonth + overflowDirection forward/backward. Selected month first, then the chosen direction only. Invalid capacity returns 409 DIRECTION_CAPACITY_EXCEEDED or MONTH_CAPACITY_EXCEEDED without accepting money. Other receipts remain fixed. Use GET /customers/{mijoz_id}/payment-schedule before entry; ?paymentId=... exposes capacity excluding only that owned receipt during edit.",
         "security": [
           {
             "bearerAuth": []
@@ -4364,7 +4424,7 @@
           "Payments"
         ],
         "summary": "Mijozning keyingi to'lovini yozish",
-        "description": "Tolov eng eski qarzdan taqsimlanadi, pul paidAt sanasida tushum. Har qanday sahifadan yozilganda mos ochiq shaxsiy hudud rejasi avtomatik topiladi. Reja bolmasa tolov oddiy saqlanadi. forMonth va dailyPlanId body orqali tanlanmaydi. Idempotency-Key tavsiya qilinadi. Bitta mos boshlangan boshliq rejasi avtomatik topiladi; bir nechta bolsa 409 ASSIGNMENT_SELECTION_REQUIRED va assignments variantlari qaytadi. assignmentId bilan tanlang. finishedAt biriktirishni toxtatmaydi. Boshliq yopgan rejadan aniq yuborilgan tolov oddiy tushum boladi, assignmentContextId/assignmentWarning va alohida notification/tarix saqlanadi.",
+        "description": "Pul paidAt sanasida tushum; oylar xodim tanlagan taqsimot boyicha yopiladi. Har qanday sahifadan yozilganda mos ochiq shaxsiy hudud rejasi avtomatik topiladi. Reja bolmasa tolov oddiy saqlanadi. dailyPlanId body orqali tanlanmaydi. Idempotency-Key tavsiya qilinadi. Bitta mos boshlangan boshliq rejasi avtomatik topiladi; bir nechta bolsa 409 ASSIGNMENT_SELECTION_REQUIRED va assignments variantlari qaytadi. assignmentId bilan tanlang. finishedAt biriktirishni toxtatmaydi. Boshliq yopgan rejadan aniq yuborilgan tolov oddiy tushum boladi, assignmentContextId/assignmentWarning va alohida notification/tarix saqlanadi. allocationMode is mandatory for new installment receipts. manual: allocations [{month,amount}], exact sum. selected_month: forMonth + overflowDirection forward/backward. Selected month first, then the chosen direction only. Invalid capacity returns 409 DIRECTION_CAPACITY_EXCEEDED or MONTH_CAPACITY_EXCEEDED without accepting money. Other receipts remain fixed. Use GET /customers/{mijoz_id}/payment-schedule before entry; ?paymentId=... exposes capacity excluding only that owned receipt during edit.",
         "security": [
           {
             "bearerAuth": []
@@ -5018,22 +5078,72 @@
     },
     "/customers/{mijoz_id}/payments/{paymentId}": {
       "patch": {
-        "tags": ["Payments"],
-        "summary": "To'lovni tahrirlash",
-        "description": "Xodim istalgan ish rolida faqat ozi kiritgan faol tolovni tahrirlaydi. Org_admin oz tashkilotidagi barcha faol tolovlarni tahrirlaydi. Super admin tahrirlay olmaydi. reason ixtiyoriy. paidAt va receivedBy ozgarmaydi; auditda tahrir paytidagi rol yoziladi. Boshlangich tolov summasi ozgarsa downPayment ham yangilanadi. Rejadagi summa ham moslashtiriladi. Taqsimot avtomatik qayta hisoblanadi; forMonth orqali oy tanlanmaydi. timingAtReceipt saqlanadi.",
-        "security": [{ "bearerAuth": [] }],
-        "parameters": [
-          { "name": "mijoz_id", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } },
-          { "name": "paymentId", "in": "path", "required": true, "schema": { "type": "string", "pattern": "^[a-fA-F0-9]{24}$" } }
+        "tags": [
+          "Payments"
         ],
-        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdatePaymentRequest" } } } },
+        "summary": "To'lovni tahrirlash",
+        "description": "Xodim istalgan ish rolida faqat ozi kiritgan faol tolovni tahrirlaydi. Org_admin oz tashkilotidagi barcha faol tolovlarni tahrirlaydi. Super admin tahrirlay olmaydi. reason ixtiyoriy. paidAt va receivedBy ozgarmaydi; auditda tahrir paytidagi rol yoziladi. Boshlangich tolov summasi ozgarsa downPayment ham yangilanadi. Rejadagi summa ham moslashtiriladi. Faqat tahrirlanayotgan tolov taqsimoti yangilanadi; boshqa tolovlar oylari saqlanadi. timingAtReceipt saqlanadi. allocationMode is mandatory for new installment receipts. manual: allocations [{month,amount}], exact sum. selected_month: forMonth + overflowDirection forward/backward. Selected month first, then the chosen direction only. Invalid capacity returns 409 DIRECTION_CAPACITY_EXCEEDED or MONTH_CAPACITY_EXCEEDED without accepting money. Other receipts remain fixed. Use GET /customers/{mijoz_id}/payment-schedule before entry; ?paymentId=... exposes capacity excluding only that owned receipt during edit.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "mijoz_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "paymentId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{24}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePaymentRequest"
+              }
+            }
+          }
+        },
         "responses": {
-          "200": { "description": "To'lov va balans yangilandi", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdatePaymentResponse" } } } },
-          "400": { "$ref": "#/components/responses/BadRequest" },
-          "401": { "$ref": "#/components/responses/Unauthorized" },
-          "403": { "$ref": "#/components/responses/Forbidden" },
-          "404": { "$ref": "#/components/responses/CustomerNotFound" },
-          "409": { "$ref": "#/components/responses/Conflict" }
+          "200": {
+            "description": "To'lov va balans yangilandi",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdatePaymentResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/CustomerNotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          }
         }
       }
     },
@@ -5369,7 +5479,7 @@
           "Collections"
         ],
         "summary": "Kunlik reja orqali mijoz to'lovini yozish",
-        "description": "Moslik uchun saqlangan tolov yoli. URLdagi planId tolovni majburan biriktirmaydi. Backend qabul qilgan xodim, mijoz hududi, paidAt sanasi va ochiq rejani ozi tekshiradi. Mos reja bolsa biriktiriladi, bolmasa oddiy yoziladi. Yopiq yoki boshqa xodim rejasi tolovni bloklamaydi. Oddiy endpoint bilan bir xil Idempotency-Key va body takror tolov yaratmaydi.",
+        "description": "Moslik uchun saqlangan tolov yoli. URLdagi planId tolovni majburan biriktirmaydi. Backend qabul qilgan xodim, mijoz hududi, paidAt sanasi va ochiq rejani ozi tekshiradi. Mos reja bolsa biriktiriladi, bolmasa oddiy yoziladi. Yopiq yoki boshqa xodim rejasi tolovni bloklamaydi. Oddiy endpoint bilan bir xil Idempotency-Key va body takror tolov yaratmaydi. allocationMode is mandatory for new installment receipts. manual: allocations [{month,amount}], exact sum. selected_month: forMonth + overflowDirection forward/backward. Selected month first, then the chosen direction only. Invalid capacity returns 409 DIRECTION_CAPACITY_EXCEEDED or MONTH_CAPACITY_EXCEEDED without accepting money. Other receipts remain fixed. Use GET /customers/{mijoz_id}/payment-schedule before entry; ?paymentId=... exposes capacity excluding only that owned receipt during edit.",
         "security": [
           {
             "bearerAuth": []
@@ -5692,7 +5802,7 @@
           "Dashboard"
         ],
         "summary": "Sotuvchi yaratgan savdolar statistikasi",
-        "description": "Savdo egasi boyicha statistika. Oylik muddat paymentDay asosida, savdodan keyingi oyda boshlanadi. Pul paidAt sanasida tushum; allocations esa eng eski qarzdan taqsimlanadi. month.paidAmount shu oyda qabul qilingan pulning shu oy ulushiga tegishli qismi. otherMonthPaidAmount boshqa oylar ulushiga tegishli qismi. Bir tolov ikkala maydonga ham qisman kirishi mumkin. Jarima va avtomatik muddat uzaytirish yoq.",
+        "description": "Savdo egasi boyicha statistika. Oylik muddat paymentDay asosida, savdodan keyingi oyda boshlanadi. Pul paidAt sanasida tushum; allocations esa xodim tanlagan oylarni saqlaydi. month.paidAmount shu oyda qabul qilingan pulning shu oy ulushiga tegishli qismi. otherMonthPaidAmount boshqa oylar ulushiga tegishli qismi. Bir tolov ikkala maydonga ham qisman kirishi mumkin. Jarima va avtomatik muddat uzaytirish yoq.",
         "security": [
           {
             "bearerAuth": []
@@ -6220,7 +6330,7 @@
           "Reports"
         ],
         "summary": "Joriy va kechikkan qarz",
-        "description": "Joriy remainingBalance va muddati kelgan tolanmagan ulushlar. Birinchi muddat savdodan keyingi oydagi paymentDay, qisqa oylarda oxirgi kun. Barcha tolovlar paidAt tartibida eng eski qarzdan taqsimlanadi. Eski malumotda paymentDay bolmasa savdo kuni ishlatiladi. Penya yoq. Faqat org_admin va super_admin.",
+        "description": "Joriy remainingBalance va muddati kelgan tolanmagan ulushlar. Birinchi muddat savdodan keyingi oydagi paymentDay, qisqa oylarda oxirgi kun. Qoldiqlar saqlangan oy taqsimotidan hisoblanadi. Eski malumotda paymentDay bolmasa savdo kuni ishlatiladi. Penya yoq. Faqat org_admin va super_admin.",
         "security": [
           {
             "bearerAuth": []
@@ -6277,7 +6387,7 @@
           "Reports"
         ],
         "summary": "Oy yoki yil va summa oralig'i bo'yicha qarzlar",
-        "description": "Tanlangan oy yoki yil boyicha qoplanmagan ulushlar. paidAmount shu oy qarziga taqsimlangan summa, haqiqiy shu oy pul tushumi emas. Barcha tolovlar eng eski qarzdan taqsimlanadi; ortiqchasi keyingi oyga otadi. PaymentDay hisobga olinadi. Bu joriy ma'lumotlar asosidagi holat, tarixiy balans emas.",
+        "description": "Tanlangan oy yoki yil boyicha qoplanmagan ulushlar. paidAmount shu oy qarziga taqsimlangan summa, haqiqiy shu oy pul tushumi emas. Qoldiqlar xodim tanlagan va saqlangan oy taqsimotidan hisoblanadi. PaymentDay hisobga olinadi. Bu joriy ma'lumotlar asosidagi holat, tarixiy balans emas.",
         "security": [
           {
             "bearerAuth": []
@@ -6400,7 +6510,7 @@
           "Reports"
         ],
         "summary": "Oylik to'lovni qilmagan yoki kam to'lagan mijozlar",
-        "description": "Tanlangan oy ulushi toliq qoplanmagan mijozlar. paidAmount qoplangan ulush, pul tushgan oy emas. Taqsimot doim eng eski ochiq ulushdan boshlanadi. Bekor qilingan tolovlar hisobga olinmaydi. Hech qanday penya yoq.",
+        "description": "Tanlangan oy ulushi toliq qoplanmagan mijozlar. paidAmount qoplangan ulush, pul tushgan oy emas. Xodim tanlagan oylar taqsimoti saqlanadi. Bekor qilingan tolovlar hisobga olinmaydi. Hech qanday penya yoq.",
         "security": [
           {
             "bearerAuth": []
@@ -6539,6 +6649,71 @@
       }
     },
     "schemas": {
+    "CustomerPaymentSchedule": {
+      "type": "object",
+      "properties": {
+        "mijoz_id": {
+          "type": "integer"
+        },
+        "timezone": {
+          "type": "string",
+          "enum": [
+            "Asia/Tashkent"
+          ]
+        },
+        "asOfDate": {
+          "type": "string",
+          "format": "date"
+        },
+        "excludedPaymentId": {
+          "type": "string",
+          "nullable": true
+        },
+        "remainingBalance": {
+          "type": "integer"
+        },
+        "availableAmount": {
+          "type": "integer",
+          "description": "Available total including the edited receipt when paymentId is supplied"
+        },
+        "months": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "month": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{3}-(0[1-9]|1[0-2])$"
+              },
+              "dueDate": {
+                "type": "string",
+                "format": "date"
+              },
+              "scheduledAmount": {
+                "type": "integer"
+              },
+              "paidAmount": {
+                "type": "integer"
+              },
+              "remainingAmount": {
+                "type": "integer"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "paid",
+                  "unpaid",
+                  "partial"
+                ]
+              },
+              "isOverdue": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      }
+    },
     "SellerSale": {
       "type": "object",
       "properties": {
@@ -8540,14 +8715,13 @@
           },
           "forMonth": {
             "type": "string",
+            "pattern": "^[1-9][0-9]{3}-(0[1-9]|1[0-2])$",
             "nullable": true,
-            "pattern": "^(?!0000)[0-9]{4}-(0[1-9]|1[0-2])$",
-            "description": "Eski yozuvlar bilan moslik uchun. Taqsimot forMonth orqali boshqarilmaydi; allocations ishlatiladi.",
-            "example": "2026-06"
+            "description": "Selected pivot month for selected_month. Null for manual/initial; old records may have historical metadata."
           },
           "allocations": {
             "type": "array",
-            "description": "Faol to'lovning oylik rejalarga taqsimoti; ortiqcha summa keyingi oylarga o'tadi. Oxirgi rejadan oshgan qism faqat payment.amount da saqlanadi.",
+            "description": "Accepted month allocations. Other receipts edits and voids do not move these allocations. Voided receipts return []. No money is stored without a month allocation for new installment receipts.",
             "items": {
               "type": "object",
               "required": [
@@ -8696,6 +8870,24 @@
                 "nullable": true
               }
             },
+            "nullable": true
+          },
+          "allocationMode": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "manual",
+              "selected_month",
+              "legacy",
+              null
+            ]
+          },
+          "overflowDirection": {
+            "type": "string",
+            "enum": [
+              "forward",
+              "backward"
+            ],
             "nullable": true
           }
         }
@@ -9047,7 +9239,8 @@
         "type": "object",
         "required": [
           "amount",
-          "method"
+          "method",
+          "allocationMode"
         ],
         "properties": {
           "amount": {
@@ -9060,12 +9253,8 @@
           },
           "forMonth": {
             "type": "string",
-            "nullable": true,
-            "enum": [
-              null
-            ],
-            "deprecated": true,
-            "description": "Yubormang yoki null yuboring. Tolov doim eng eski qarzdan taqsimlanadi; oy yuborilsa 400."
+            "pattern": "^[1-9][0-9]{3}-(0[1-9]|1[0-2])$",
+            "description": "Required only for selected_month, must belong to customer contract"
           },
           "cardNumber": {
             "type": "string",
@@ -9084,8 +9273,95 @@
             "type": "string",
             "pattern": "^[a-fA-F0-9]{24}$",
             "description": "Ixtiyoriy boshliq rejasi. Bir nechta boshlangan mos reja bolsa tanlash majburiy. Yopilgan rejadan oddiy tolov va alohida tarix yoziladi."
+          },
+          "allocationMode": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "selected_month"
+            ]
+          },
+          "overflowDirection": {
+            "type": "string",
+            "enum": [
+              "forward",
+              "backward"
+            ],
+            "description": "Required only for selected_month. Selected month first, then forward or nearest previous month. Opposite direction never used."
+          },
+          "allocations": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 120,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "month",
+                "amount"
+              ],
+              "properties": {
+                "month": {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]{3}-(0[1-9]|1[0-2])$"
+                },
+                "amount": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "description": "Required only for manual. Unique months, positive integer amounts, sum equals receipt amount, each amount within remaining month capacity."
           }
-        }
+        },
+        "oneOf": [
+          {
+            "required": [
+              "allocationMode",
+              "allocations"
+            ],
+            "properties": {
+              "allocationMode": {
+                "enum": [
+                  "manual"
+                ]
+              }
+            },
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "forMonth"
+                  ]
+                },
+                {
+                  "required": [
+                    "overflowDirection"
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "required": [
+              "allocationMode",
+              "forMonth",
+              "overflowDirection"
+            ],
+            "properties": {
+              "allocationMode": {
+                "enum": [
+                  "selected_month"
+                ]
+              }
+            },
+            "not": {
+              "required": [
+                "allocations"
+              ]
+            }
+          }
+        ]
       },
       "AddPaymentResponse": {
         "type": "object",
@@ -9111,12 +9387,8 @@
           },
           "forMonth": {
             "type": "string",
-            "nullable": true,
-            "enum": [
-              null
-            ],
-            "deprecated": true,
-            "description": "Yubormang yoki null yuboring. Tolov doim eng eski qarzdan taqsimlanadi; oy yuborilsa 400."
+            "pattern": "^[1-9][0-9]{3}-(0[1-9]|1[0-2])$",
+            "description": "Required only for selected_month, must belong to customer contract"
           },
           "cardNumber": {
             "type": "string",
@@ -9134,8 +9406,48 @@
             "type": "string",
             "maxLength": 500,
             "description": "Tahrirlash sababi; ixtiyoriy. Auditda saqlanadi."
+          },
+          "allocationMode": {
+            "type": "string",
+            "enum": [
+              "manual",
+              "selected_month"
+            ]
+          },
+          "overflowDirection": {
+            "type": "string",
+            "enum": [
+              "forward",
+              "backward"
+            ],
+            "description": "Required only for selected_month. Selected month first, then forward or nearest previous month. Opposite direction never used."
+          },
+          "allocations": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 120,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "month",
+                "amount"
+              ],
+              "properties": {
+                "month": {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]{3}-(0[1-9]|1[0-2])$"
+                },
+                "amount": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "description": "Required only for manual. Unique months, positive integer amounts, sum equals receipt amount, each amount within remaining month capacity."
           }
-        }
+        },
+        "description": "Only this receipt may be reallocated; other receipts remain fixed. Manual/legacy amount edits require an explicit new allocation request. Selected-month amount-only edits reuse that receipts month and direction. Allocation changes must contain the complete manual or selected_month request. Initial receipts cannot have month selection. Metadata-only edits may omit allocation fields. Conflicts return 409 and roll back all changes."
       },
       "UpdatePaymentResponse": {
         "type": "object", "required": ["payment", "customer", "audit"],

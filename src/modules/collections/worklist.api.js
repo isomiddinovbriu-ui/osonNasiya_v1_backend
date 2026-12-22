@@ -2,6 +2,8 @@ const { hasRole, hasAnyRole } = require('../../constants/roles');
 const { ObjectId } = require('mongodb');
 const { localDate, collectionWorkItem } = require('../reports/reports.service');
 
+const { allocatePayments } = require('../payments/payment-allocations');
+
 const BUCKETS = new Set(['today_due', 'overdue_1_7', 'overdue_8_30', 'overdue_31_plus', 'never_paid']);
 
 function matchesBucket(item, bucket) {
@@ -12,7 +14,7 @@ function matchesBucket(item, bucket) {
   return item.daysOverdue >= 31;
 }
 
-function registerWorklistRoutes(app, { authenticate, customers, logger, now }) {
+function registerWorklistRoutes(app, { authenticate, customers, payments, logger, now }) {
   app.get('/collections/worklist', authenticate, async (req, res) => {
     const actor = res.locals.currentUser;
     if (!hasAnyRole(actor, ['org_admin', 'yiguvchi'])) {
@@ -48,11 +50,11 @@ function registerWorklistRoutes(app, { authenticate, customers, logger, now }) {
       } }).sort({ mijoz_id: 1 });
       const rows = [];
       let total = 0;
-      for await (const customer of cursor) {
-        const item = collectionWorkItem(customer, asOfDate);
-        if (!item || !matchesBucket(item, query.bucket)) continue;
+      async function visit(customer, ledger) {
+        const item = collectionWorkItem(customer, asOfDate, allocatePayments(customer, ledger).remaining);
+        if (!item || !matchesBucket(item, query.bucket)) return;
         total++;
-        if (total <= (page - 1) * limit || rows.length >= limit) continue;
+        if (total <= (page - 1) * limit || rows.length >= limit) return;
         rows.push({
           mijoz_id: customer.mijoz_id, name: customer.name,
           phoneNumber: customer.phoneNumber, addPhoneNumber: customer.addPhoneNumber ?? null,
@@ -63,6 +65,16 @@ function registerWorklistRoutes(app, { authenticate, customers, logger, now }) {
           termMonths: customer.termMonths, ...item,
         });
       }
+      let batch = [];
+      async function flush() {
+        const byId = new Map(batch.map((row) => [String(row._id), []]));
+        const ledger = payments.find({ customerId: { $in: batch.map((row) => row._id) }, type: 'installment', status: { $ne: 'voided' } });
+        for await (const row of ledger) byId.get(String(row.customerId))?.push(row);
+        for (const row of batch) await visit(row, byId.get(String(row._id)));
+        batch = [];
+      }
+      for await (const customer of cursor) { batch.push(customer); if (batch.length === 500) await flush(); }
+      if (batch.length) await flush();
       return res.json({ asOfDate, bucket: query.bucket, customers: rows, total, page, limit });
     } catch (error) {
       logger.error('Undiruv ish ro‘yxatida xatolik:', error);

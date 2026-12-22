@@ -78,7 +78,7 @@ function registerMonthlyPaymentNotificationRoutes(app, { authenticate, customers
         const byId = new Map(batch.map((customer) => [customer._id.toString(), []]));
         const paymentCursor = payments.find({ customerId: { $in: batch.map((item) => item._id) },
           type: 'installment', status: { $ne: 'voided' } },
-        { projection: { customerId: 1, type: 1, amount: 1, forMonth: 1, paidAt: 1 } });
+        { projection: { customerId: 1, type: 1, amount: 1, forMonth: 1, allocations: 1, allocationVersion: 1, paidAt: 1 } });
         for await (const payment of paymentCursor) byId.get(payment.customerId?.toString())?.push(payment);
         for (const customer of batch) {
           if (searchRoute && !String(customer.mijoz_id).includes(q) &&

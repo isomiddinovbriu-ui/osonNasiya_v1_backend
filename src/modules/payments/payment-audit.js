@@ -23,6 +23,8 @@ function paymentSnapshot(payment) {
     timingAtReceipt: payment.timingAtReceipt ?? null,
     forMonth: payment.forMonth ?? null,
     allocations: payment.allocations ?? [],
+    allocationMode: payment.allocationMode ?? (payment.type === 'installment' ? 'legacy' : null),
+    overflowDirection: payment.overflowDirection ?? null,
     cardLast4: payment.cardLast4 ?? null,
     provider: payment.provider ?? null,
     providerName: payment.providerName ?? null,

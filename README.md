@@ -35,6 +35,49 @@ Eski `seed:demo`, `seed:catalog`, `seed:regions` buyruqlari yangi tashkilot mode
 
 ## Asosiy endpointlar
 
+### To‘lov oylarini xodim tanlashi
+
+Yangi `installment` to‘lovlarda `allocationMode` majburiy. Bu oddiy, shaxsiy reja va boshliq rejasi to‘lov API-larining barchasiga tegishli. Frontend yangilanmasdan eski `{amount, method}` so‘rovlari endi `400 ALLOCATION_REQUIRED` oladi. Boshlang‘ich `downPayment` oylik jadvaldan alohida; unga oy tanlanmaydi.
+
+Avval `GET /customers/:mijoz_id/payment-schedule` bilan jadval olinadi. Javob: `mijoz_id`, `timezone`, `asOfDate`, `excludedPaymentId`, `remainingBalance`, `availableAmount`, `months`. Har oy: `month`, `dueDate`, `scheduledAmount`, `paidAmount`, `remainingAmount`, `status: paid|partial|unpaid`, `isOverdue`. Shartnomadagi barcha oylar, shu jumladan kelajak oylar qaytadi. Tahrir oldidan `?paymentId=<id>` yuborilsa, faqat shu faol to‘lov summasi vaqtincha hisobdan chiqarilib, qayta taqsimlash mumkin bo‘lgan qoldiqlar ko‘rsatiladi; bazaga yozilmaydi. Buni to‘lov egasi yoki boshliq ko‘radi. Boshqa ish rolidagi xodim ham faqat o‘z to‘lovini tahrirlash jadvalini olishi mumkin.
+
+Xodim har oy summasini o‘zi kiritadigan variant:
+
+```json
+{
+  "amount": 2200000,
+  "method": "cash",
+  "allocationMode": "manual",
+  "allocations": [
+    { "month": "2026-02", "amount": 500000 },
+    { "month": "2026-03", "amount": 700000 },
+    { "month": "2026-04", "amount": 1000000 }
+  ]
+}
+```
+
+Oylar takrorlanmaydi, har summa musbat butun so‘m, yig‘indisi `amount` ga teng va har oyning qoldig‘idan oshmaydi. Shartnomada yo‘q oyga yozib bo‘lmaydi. `manual` bilan `forMonth` yoki `overflowDirection` yuborilmaydi.
+
+Bitta oy va ortiqcha pul yo‘nalishi tanlanadigan variant:
+
+```json
+{
+  "amount": 2500000,
+  "method": "cash",
+  "allocationMode": "selected_month",
+  "forMonth": "2026-04",
+  "overflowDirection": "backward"
+}
+```
+
+`forward`: tanlangan oy, keyingi oy, undan keyingisi. `backward`: tanlangan oy, bevosita oldingi oy, undan oldingisi. To‘liq yopilgan oylar tashlab o‘tiladi. Tanlangan yo‘nalishda qarz yetmasa `409 DIRECTION_CAPACITY_EXCEEDED`; qarama-qarshi yo‘nalishga o‘tmaydi va pul saqlanmaydi. Bu variantda `allocations` yuborilmaydi. Backend qabul qilingan taqsimotni javobdagi `allocations` da qaytaradi. Qo‘shimcha `allocationMode`, `overflowDirection`, `forMonth` ham to‘lov javobi va auditda saqlanadi.
+
+`PATCH /customers/:mijoz_id/payments/:paymentId` faqat shu to‘lovning summasi/taqsimotini yangilaydi. `manual` yoki eski `legacy` to‘lov summasi o‘zgartirilsa, to‘liq yangi taqsimot so‘raladi. `selected_month` da faqat summa yuborilsa oldingi oy/yo‘nalish o‘sha to‘lov uchun qayta qo‘llanadi. Boshqa to‘lovlarning oylari va summalari siljimaydi. Faqat usul yoki boshqa rekvizitlar tahrirlansa oylarni qayta yuborish shart emas. Bekor qilish faqat bekor qilingan to‘lov qoplagan oylarni qayta ochadi. Narx, muddat yoki boshlang‘ich to‘lov tahriri boshqa saqlangan taqsimotga sig‘masa, amal `409` bilan qaytariladi; boshqa to‘lovlar avtomatik ko‘chirilmaydi.
+
+Xatolar: `ALLOCATION_REQUIRED`, `INVALID_ALLOCATION`, `ALLOCATION_SUM_MISMATCH` — `400`; `INVALID_PAYMENT_MONTH` — `400`; `MONTH_CAPACITY_EXCEEDED`, `DIRECTION_CAPACITY_EXCEEDED`, `PAYMENT_ALLOCATION_CONFLICT`, `PAYMENT_BUSY` — `409`. Xatoda mavjud kompensatsion rollback ishlaydi. Bir mijozning parallel to‘lov/tahrir/bekor qilish/shart o‘zgarishlari qisqa bazaviy lease bilan ajratiladi; band bo‘lsa qayta urinish kerak. Jarayon uzilsa lease 5 daqiqadan so‘ng eskiradi. Bu standalone MongoDB kompensatsiyasi bo‘lib, tranzaksiya yoki jarayon uzilishida to‘liq atomiklik kafolati emas. `Idempotency-Key` bilan takror yuborish tavsiya etiladi.
+
+Eski yozuvlar server ishga tushganda mavjud eski qoida asosida bir marta taqsimlanib, `allocationVersion: 2` bilan saqlanadi. Yangi xodim tanlovlari qayta ishga tushishda o‘zgarmaydi. Bu ichki versiya; frontend yubormaydi. Eski `forMonth` metadata-si xodimning yangi tanlovi sifatida talqin qilinmaydi. Qarzdorlik, mijoz tafsiloti, oylik bildirishnoma va dashboardlar saqlangan oylar bo‘yicha hisoblaydi: kelajak oy to‘lansa oldingi qarz yashirilmaydi. `paidAt` pulning haqiqiy tushum sanasi bo‘lib qoladi. Test: `npm run test:payment-selection`.
+
 ### Kunlik reja va avtomatik to'lov biriktirish
 
 Reja `tashkilot + xodim + hudud + sana` bo'yicha yuritiladi. Bitta hududga bir kunda bir nechta xodim alohida reja ochadi; bitta xodim bir nechta hududga reja ochishi mumkin. Bir xodimning ayni hudud va sanadagi ikkinchi ochiq rejasi `409` qaytaradi. Yopilgan o'z rejasini shu kuni qayta ochsa, oldingi to'lovlar saqlanadi va `openedAt` yangilanadi.
@@ -51,7 +94,7 @@ Server ishga tushganda eski `regionDateKey` unique indeksini yangi `organization
 
 Yangi mijoz yaratishda `paymentDay` majburiy (1–31): masalan, `"paymentDay":25`. Birinchi ulush savdodan keyingi oyning 25-kunida, oxirgisi `termMonths`-oyda keladi. 29–31-kunlar qisqa oylarda o'sha oyning oxirgi kuniga moslanadi. Eski mijozda bu maydon bo'lmasa, avvalgi savdo sanasining kuni saqlanadi; mavjud ma'lumotlarga yangi kun taxminan yozilmaydi.
 
-Har bir to'lov `paidAt` sanasida to'liq pul tushumi hisoblanadi. `allocations` qaysi oylar yopilganini ko'rsatadi. Fevral va martda 1 mln so'mdan qarzi bor mijoz martda 2,5 mln bersa, fevralga 1 mln, martga 1 mln, aprelga 500 ming taqsimlanadi. Barchasi mart tushumi; aprelda yangi tushum yaratilmaydi. Taqsimot faqat eng eski qarzdan boshlanadi, `forMonth` bilan oy tanlash yopilgan (yuborilmasa yoki null bo'lsa ishlaydi; oy yuborilsa 400). Tahrir yoki bekor qilish keyingi taqsimotni qayta hisoblaydi. Server ishga tushganda eski saqlangan taqsimotlar ham shu qoida bo'yicha qayta tekshiriladi.
+Har bir to'lov paidAt sanasida tushum. Oylar allocationMode orqali xodim tanloviga muvofiq qoplanadi. Tahrir/bekor qilish boshqa to'lovlarning saqlangan oylarini o'zgartirmaydi. Tafsilotlar yuqoridagi 'To'lov oylarini xodim tanlashi' bo'limida.
 
 Mijoz javobida `paymentDay`, `firstPaymentDate`, `contractEndDate`, `dueAmount` (bugungacha muddati kelgan to'lanmagan qism), `isOverdue`, `daysOverdue`, `isContractOverdue` qaytadi. Muddat kuni hali kechikish emas; keyingi kundan kechikish belgilanadi. Jarima qo'shilmaydi, jadval avtomatik uzaymaydi. Qarz yopilsa joriy kechikish yo'qoladi, to'lov tarixidagi belgi saqlanadi.
 
@@ -178,7 +221,7 @@ To‘lovlar alohida `payments` collectionda saqlanadi. Har bir yozuvda `customer
 
 `termMonths` kelishilgan muddatni bildiradi, ammo to‘lov summasi yoki sanasiga qattiq cheklov qo‘ymaydi. Masalan, 1 200 000 so‘m qarz va 12 oy muddatda birinchi oy 300 000, ikkinchi oy 0, uchinchi oy 50 000 so‘m to‘lash mumkin: faqat haqiqiy to‘lovlar `payments`ga yoziladi va qoldiq 850 000 so‘m bo‘ladi. 12 oydan keyin ham qoldiqni to‘lash mumkin. Har bir kiritilgan summa musbat butun so‘m bo‘lishi va qolgan qarzdan oshmasligi kerak; oxirgi to‘lov istalgancha kichik bo‘lishi mumkin.
 
-Keyingi tolovda `forMonth` yuborilmaydi (yoki null); qiymat yuborilsa 400. `POST /customers/1/payments` ga `{"amount":2500000,"method":"cash"}` yuboriladi. `paidAt` pul qabul qilingan sanani saqlaydi. Pul eng eski qoplanmagan oydan boshlab taqsimlanadi: fevral 1 mln, mart 1 mln, aprel 500 ming. `GET /customers?paymentMonth=2026-04` endi `allocations.month` boyicha filtrlaydi. Eski `forMonth` qiymatlari tarixiy metadata, hisobga tasir qilmaydi.
+Keyingi tolovda allocationMode majburiy: manual (allocations) yoki selected_month (forMonth va overflowDirection). GET /customers?paymentMonth=2026-04 saqlangan allocations.month boyicha filtrlaydi. Eski forMonth metadata-si yangi tanlov sifatida ishlatilmaydi.
 
 Tolov yozish uchun `POST /customers/{mijoz_id}/payments` ishlatiladi. Backend mos ochiq rejani ozi topadi. Eski `POST /daily-plans/{planId}/customers/{mijoz_id}/payments` ham shu avtomatik qoida bilan ishlaydi; URLdagi ID reja tanlashni majburlamaydi. Bodyga dailyPlanId yuborilmaydi. Ikkala yolda bir xil Idempotency-Key va body bitta tolovni takror yozmaydi.
 
@@ -281,7 +324,7 @@ Savdo narxi va muddati faqat `org_admin` tomonidan alohida `PATCH /customers/{mi
 
 ## Undiruvchilarning ish ro'yxati
 
-`GET /collections/worklist?bucket=today_due&page=1&limit=20` bugun muddati kelgan, hali to'liq yopilmagan ulushli mijozlarni qaytaradi. `bucket` qiymatlari: `today_due`, `overdue_1_7`, `overdue_8_30`, `overdue_31_plus`, `never_paid`. Oxirgisi muddati kelgan, ammo boshlang'ich to'lovdan keyin hech narsa to'lamagan mijozlar bo'lib, boshqa ro'yxatlar bilan kesishishi mumkin. `dueDate` eng eski yopilmagan oylik ulush sanasi, `daysOverdue` o'tgan kunlar soni, `dueAmount` bugungacha hisoblangan to'lanmagan summa. Muddat savdo sanasidan boshlab har oy hisoblanadi; oy oxiridagi sana keyingi oyning oxirgi kuniga moslanadi. Oldindan to'langan summa eng eski ulushlarni yopadi, penya qo'shilmaydi.
+`GET /collections/worklist?bucket=today_due&page=1&limit=20` bugun muddati kelgan, hali to'liq yopilmagan ulushli mijozlarni qaytaradi. `bucket` qiymatlari: `today_due`, `overdue_1_7`, `overdue_8_30`, `overdue_31_plus`, `never_paid`. Oxirgisi muddati kelgan, ammo boshlang'ich to'lovdan keyin hech narsa to'lamagan mijozlar bo'lib, boshqa ro'yxatlar bilan kesishishi mumkin. `dueDate` eng eski yopilmagan oylik ulush sanasi, `daysOverdue` o'tgan kunlar soni, `dueAmount` bugungacha hisoblangan to'lanmagan summa. Muddat savdo sanasidan boshlab har oy hisoblanadi; oy oxiridagi sana keyingi oyning oxirgi kuniga moslanadi. Qoldiqlar xodim tanlagan oylar boyicha olinadi, penya qo'shilmaydi.
 
 `yiguvchi` faqat `assignedTo` orqali o'ziga biriktirilgan mijozlarni ko'radi. `org_admin` barcha mijozlarni ko'radi yoki `assignedTo=<userId>` bilan filtrlaydi. Ro'yxat joriy Toshkent sanasiga hisoblanadi; tarixiy balans suratlari saqlanmagani uchun tarixiy `asOf` filtri yo'q. Mijozga mas'ul xodimni `PATCH /customers/{mijoz_id}` orqali `org_admin` biriktiradi.
 
@@ -300,9 +343,9 @@ Hisobotlarni faqat `org_admin` Bearer token bilan oladi. `from` va `to` sanalari
 - `GET /reports/revenue?from=2026-10-01&to=2026-10-31&groupBy=day` - tushum va to'lovlar soni kunlar kesimida. `groupBy=month` oylar kesimini beradi. Tushum haqiqiy `paidAt` sanasi bo'yicha olinadi; bekor qilingan to'lovlar hisoblanmaydi. JSONda `rows` va `total` qaytadi.
 - `GET /reports/sales?from=2026-10-01&to=2026-10-31&groupBy=region` - hududlar bo'yicha savdo soni va summasi. `groupBy=staff` sotuvni mijozni yaratgan xodim bo'yicha guruhlaydi. Savdo sanasi mijozning `createdAt` maydoni, summa `totalPrice`; keyingi to'lovlar savdo summasini o'zgartirmaydi.
 - `GET /reports/debt` - joriy umumiy qarz (`totalDebt`), muddati o'tgan oyliklarning qoplanmagan qismi (`overdueDebt`) va tegishli mijozlar soni. Tarixiy `asOf` qabul qilinmaydi, chunki o'tmishdagi balans suratlari saqlanmagan. Eski yoki nomuvofiq yozuvlar `unclassifiedDebt` va `unclassifiedCustomers`da ko'rsatiladi.
-`GET /reports/monthly-underpaid?month=2026-10` shu oy ulushi hali yopilmagan mijozlarni qaytaradi. `paidAmount` shu oy qarziga taqsimlangan summa, shu oy tushumi emas. Tolov eng eski qarzdan boshlanadi. Penya yoq.
+`GET /reports/monthly-underpaid?month=2026-10` shu oy ulushi hali yopilmagan mijozlarni qaytaradi. `paidAmount` shu oy qarziga taqsimlangan summa, shu oy tushumi emas. Qoldiq saqlangan oy taqsimotidan olinadi. Penya yoq.
 
-Kechikkan qarz: `(totalPrice - downPayment)` `termMonths` ulushga taqsimlanadi. Birinchi muddat keyingi oydagi `paymentDay`; qisqa oylarda oyning oxirgi kuni. Keyinroq tolash jadvalni uzaytirmaydi. Barcha faol tolovlar eng eski ulushdan boshlanadi; ortiqchasi keyingilarni yopadi. CSV tegishli endpointdagi format=csv orqali olinadi.
+Kechikkan qarz: `(totalPrice - downPayment)` `termMonths` ulushga taqsimlanadi. Birinchi muddat keyingi oydagi `paymentDay`; qisqa oylarda oyning oxirgi kuni. Keyinroq tolash jadvalni uzaytirmaydi. Faol tolovlar xodim tanlagan oylarni yopadi; boshqa oy qarzi saqlanadi. CSV tegishli endpointdagi format=csv orqali olinadi.
 
 ## Takroriy to'lovdan himoya
 

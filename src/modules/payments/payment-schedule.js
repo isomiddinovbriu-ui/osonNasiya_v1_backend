@@ -5,11 +5,12 @@ function scheduleSummary(customer, date = new Date()) {
   const created = localDate(customer.createdAt);
   const today = localDate(date);
   const contractEndDate = installmentDueDate(created, customer.termMonths, customer.paymentDay);
-  const work = collectionWorkItem(customer, today);
+  const remaining = Array.isArray(customer.payments) ? allocatePayments(customer, customer.payments).remaining : undefined;
+  const work = collectionWorkItem(customer, today, remaining);
   return {
     paymentDay: customer.paymentDay ?? Number(created.slice(8)),
     firstPaymentDate: installmentDueDate(created, 1, customer.paymentDay), contractEndDate,
-    dueAmount: overdueAmount(customer, today),
+    dueAmount: overdueAmount(customer, today, remaining),
     isOverdue: Boolean(work && work.daysOverdue > 0), daysOverdue: work?.daysOverdue ?? 0,
     isContractOverdue: customer.remainingBalance > 0 && today > contractEndDate,
   };

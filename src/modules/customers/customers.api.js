@@ -5,7 +5,7 @@ const { methodIds, validProviderCode, paymentDetails } = require('../payments/pa
 const { balanceSnapshot, paymentSnapshot, auditEntry, publicAudit } = require('../payments/payment-audit');
 const { paymentRequestHash, validIdempotencyKey } = require('../payments/payment-idempotency');
 const { withPaymentBalances } = require('../payments/payment-balances');
-const { syncPaymentAllocations } = require('../payments/payment-allocations');
+const { syncPaymentAllocations, parseAllocationRequest, planPaymentAllocation, withCustomerPaymentLock } = require('../payments/payment-allocations');
 const { localDate } = require('../reports/reports.service');
 const { scheduleSummary, paymentTiming, paymentsWithSchedule } = require('../payments/payment-schedule');
 const { withRollback } = require('./rollback');
@@ -188,6 +188,8 @@ function publicPayment(payment) {
     paidAt: payment.paidAt,
     forMonth: payment.forMonth ?? null,
     allocations: payment.allocations ?? [],
+    allocationMode: payment.allocationMode ?? (payment.type === 'installment' ? 'legacy' : null),
+    overflowDirection: payment.overflowDirection ?? null,
     cardLast4: payment.cardLast4 ?? null,
     provider: payment.provider ?? null,
     providerName: payment.providerName ?? null,
@@ -271,6 +273,7 @@ function nearbyQuery(query) {
 }
 
 function registerCustomerRoutes(app, { authenticate, users, customers, payments, paymentApps, paymentRequests, paymentVoidRequests, paymentNotifications, paymentEditNotifications, customerNotifications, dailyPlans, assignments, assignmentEvents, assignmentNotifications, auditLogs, counters, regions, productCategories, products, jwtSecret, logger, now }) {
+  const withPaymentRollback = (mijozId, work) => withCustomerPaymentLock(customers, { mijoz_id: mijozId }, () => withRollback(work, logger), now);
   const receiptNotificationDeps = { paymentNotifications, users, regions };
   const assignmentDeps = { assignments, assignmentEvents, assignmentNotifications, users, payments, now, logger };
   const publicCustomer = (customer) => presentCustomer(customer, new Date(now()));
@@ -599,9 +602,10 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
     let updated;
     let audit;
     try {
-      await withRollback(async (step) => {
+      await withPaymentRollback(Number(req.params.mijoz_id), async (step) => {
         const customer = await customers.findOne({ mijoz_id: Number(req.params.mijoz_id) });
         if (!customer) { const error = new Error('Mijoz topilmadi.'); error.status = 404; throw error; }
+        await syncPaymentAllocations(customer, payments, step);
         const totalPrice = body.totalPrice ?? customer.totalPrice;
         const termMonths = body.termMonths ?? customer.termMonths;
         if (totalPrice < customer.totalPaid || !Number.isSafeInteger(totalPrice - customer.totalPaid)) {
@@ -648,13 +652,14 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
       return res.status(400).json({ message: 'Idempotency-Key 8–128 belgili harf, raqam, nuqta, chiziq, pastki chiziq yoki ikki nuqtadan iborat bo‘lishi kerak.' });
     }
     const { amount, method, forMonth, cardNumber, provider, providerName } = req.body || {};
-    if (forMonth != null) return res.status(400).json({ message: "forMonth tanlanmaydi; tolov eng eski qarzdan avtomatik taqsimlanadi." });
+    let allocationRequest;
+    try { allocationRequest = parseAllocationRequest(req.body); }
+    catch (error) { return res.status(error.status).json({ message: error.message, code: error.code }); }
     const selectedAssignmentId = req.params.assignmentId ?? req.body?.assignmentId;
     if (selectedAssignmentId !== undefined && (typeof selectedAssignmentId !== 'string' || !/^[a-f\d]{24}$/i.test(selectedAssignmentId))) return res.status(400).json({ message: "assignmentId noto'g'ri." });
     if (req.params.assignmentId && req.body?.assignmentId && req.params.assignmentId.toLowerCase() !== req.body.assignmentId.toLowerCase()) return res.status(400).json({ message: 'assignmentId mos emas.' });
     const dailyPlanId = req.params.planId;
     if (!Number.isSafeInteger(amount) || amount <= 0 ||
-        (forMonth != null) ||
         Object.hasOwn(req.body || {}, 'dailyPlanId') ||
         (dailyPlanId !== undefined && !ObjectId.isValid(dailyPlanId))) {
       return res.status(400).json({ message: 'To‘lov summasi, usuli, forMonth (YYYY-MM) va reja ID sini to‘g‘ri kiriting.' });
@@ -693,12 +698,14 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
       };
       let updated;
       let savedResponse;
-      await withRollback(async (step) => {
+      await withPaymentRollback(mijozId, async (step) => {
           if (requestFilter) {
             await step(() => paymentRequests.insertOne({ ...requestFilter, requestHash, createdAt: payment.paidAt }),
               () => paymentRequests.deleteOne({ ...requestFilter, requestHash }));
           }
           const oldCustomer = await customers.findOne({ mijoz_id: mijozId });
+          await syncPaymentAllocations(oldCustomer, payments, step);
+          Object.assign(payment, planPaymentAllocation(oldCustomer, await payments.find({ customerId: oldCustomer._id }).toArray(), payment, allocationRequest));
           updated = await step(() => customers.findOneAndUpdate(
             { mijoz_id: mijozId, remainingBalance: { $gte: amount } },
             { $inc: { totalPaid: amount, remainingBalance: -amount }, $set: { updatedAt: payment.paidAt } },
@@ -764,11 +771,10 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
       return res.status(400).json({ message: 'Mijoz yoki to‘lov ID noto‘g‘ri.' });
     }
     const body = req.body;
-    const allowed = new Set(['amount', 'method', 'forMonth', 'cardNumber', 'provider', 'providerName', 'reason']);
+    const allowed = new Set(['amount', 'method', 'forMonth', 'cardNumber', 'provider', 'providerName', 'reason', 'allocationMode', 'overflowDirection', 'allocations']);
     if (!body || typeof body !== 'object' || Array.isArray(body) || !Object.keys(body).length ||
         Object.keys(body).some((key) => !allowed.has(key)) ||
         ('amount' in body && (!Number.isSafeInteger(body.amount) || body.amount <= 0)) ||
-        ('forMonth' in body && body.forMonth !== null) ||
         ('reason' in body && (typeof body.reason !== 'string' || body.reason.trim().length > 500))) {
       return res.status(400).json({ message: 'To‘lov summasi, usuli yoki oyi noto‘g‘ri.' });
     }
@@ -778,8 +784,8 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
     let updatedCustomer;
     let audit = null;
     try {
-      await withRollback(async (step) => {
-        const previous = await payments.findOne({ _id: paymentId, mijoz_id: mijozId });
+      await withPaymentRollback(mijozId, async (step) => {
+        let previous = await payments.findOne({ _id: paymentId, mijoz_id: mijozId });
         if (!previous) { const error = new Error('To‘lov topilmadi.'); error.status = 404; throw error; }
         if (previous.receivedBy?.toString() !== actor._id.toString() && !isAdmin(actor)) {
           const error = new Error('Faqat o‘zingiz yozgan to‘lovni tahrirlay olasiz.'); error.status = 403; throw error;
@@ -789,7 +795,18 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
         }
         const customer = await customers.findOne({ _id: previous.customerId, mijoz_id: mijozId });
         if (!customer) { const error = new Error('Mijoz topilmadi.'); error.status = 404; throw error; }
+        await syncPaymentAllocations(customer, payments, step);
+        previous = await payments.findOne({ _id: paymentId });
         const amount = body.amount ?? previous.amount;
+        const allocationKeys = ['allocationMode', 'forMonth', 'overflowDirection', 'allocations'];
+        const explicitAllocation = allocationKeys.some((key) => Object.hasOwn(body, key));
+        if (previous.type === 'initial' && explicitAllocation) { const error = new Error('Boshlangich tolovga oy tanlanmaydi.'); error.status = 400; throw error; }
+        let allocationChanges = {};
+        if (previous.type === 'installment' && (explicitAllocation || amount !== previous.amount)) {
+          const request = parseAllocationRequest(explicitAllocation ? body : previous.allocationMode === 'selected_month'
+            ? { allocationMode: previous.allocationMode, forMonth: previous.forMonth, overflowDirection: previous.overflowDirection } : {});
+          allocationChanges = planPaymentAllocation(customer, await payments.find({ customerId: customer._id }).toArray(), { ...previous, amount }, request);
+        }
         const delta = amount - previous.amount;
         const nextTotalPaid = customer.totalPaid + delta;
         const nextRemainingBalance = customer.remainingBalance - delta;
@@ -811,9 +828,9 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
         const changes = {
           ...(delta && { amount }),
           ...(detailsChanged && { method: body.method ?? previous.method, ...details }),
-          ...('forMonth' in body && { forMonth: body.forMonth }),
+          ...allocationChanges,
         };
-        if (Object.entries(changes).every(([key, value]) => value === (previous[key] ?? null))) {
+        if (Object.entries(changes).every(([key, value]) => JSON.stringify(value) === JSON.stringify(previous[key] ?? null))) {
           updatedPayment = previous;
           updatedCustomer = customer;
           return;
@@ -916,14 +933,17 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
     let updatedCustomer;
     let audit;
     try {
-      await withRollback(async (step) => {
-        const previous = await payments.findOne({ _id: paymentId, mijoz_id: mijozId });
+      await withPaymentRollback(mijozId, async (step) => {
+        let previous = await payments.findOne({ _id: paymentId, mijoz_id: mijozId });
         if (!previous) {
           const error = new Error('To‘lov topilmadi.'); error.status = 404; throw error;
         }
         if (previous.status === 'voided') {
           const error = new Error('To‘lov allaqachon bekor qilingan.'); error.status = 409; throw error;
         }
+        const allocationCustomer = await customers.findOne({ _id: previous.customerId });
+        await syncPaymentAllocations(allocationCustomer, payments, step);
+        previous = await payments.findOne({ _id: paymentId });
         if (previous.dailyPlanId) {
           const requestId = ObjectId.isValid(body.requestId) ? new ObjectId(body.requestId) : null;
           if (!requestId && !reason) {

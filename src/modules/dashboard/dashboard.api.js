@@ -66,7 +66,7 @@ function registerDashboardRoutes(app, { authenticate, customers, payments, logge
         const paymentsByCustomer = new Map();
         const paymentCursor = payments.find({ customerId: { $in: batch.map((item) => item._id) },
           status: { $ne: 'voided' } },
-        { projection: { customerId: 1, amount: 1, type: 1, forMonth: 1, paidAt: 1 } });
+        { projection: { customerId: 1, amount: 1, type: 1, forMonth: 1, allocations: 1, allocationVersion: 1, paidAt: 1 } });
         for await (const payment of paymentCursor) {
           if (!Number.isSafeInteger(payment.amount) || payment.amount <= 0 || !(payment.paidAt instanceof Date)) continue;
           const id = payment.customerId?.toString();
@@ -267,7 +267,7 @@ function registerDashboardRoutes(app, { authenticate, customers, payments, logge
         { $facet: {
           count: [{ $count: 'total' }],
           rows: [{ $sort: { paidAt: -1, _id: -1 } }, { $skip: (page - 1) * limit }, { $limit: limit },
-            { $project: { _id: 1, customerId: 1, amount: 1, type: 1, forMonth: 1, paidAt: 1,
+            { $project: { _id: 1, customerId: 1, amount: 1, type: 1, forMonth: 1, allocations: 1, allocationVersion: 1, paidAt: 1,
               'customer.mijoz_id': 1, 'customer.name': 1,
               'customer.phoneNumber': 1, 'customer.addPhoneNumber': 1 } }],
         } },
