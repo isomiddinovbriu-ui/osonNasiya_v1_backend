@@ -12,6 +12,7 @@ const { backfillPaymentAllocations } = require('./modules/payments/payment-alloc
 const { seedPaymentApps } = require('./modules/payments/payment-apps.seed');
 const { closeExpiredPlans } = require('./modules/collections/daily-plans.api');
 const { prepareDailyPlanIndexes } = require('./modules/collections/daily-plans.service');
+const { closeExpiredAssignments } = require('./modules/collections/assignments.service');
 const { prepareOrganizationIndexes } = require('./modules/organizations/organizations.indexes');
 
 async function start() {
@@ -37,6 +38,9 @@ async function start() {
     const regionNotifications = client.db().collection('region_notifications');
     const customerNotifications = client.db().collection('customer_notifications');
     const dailyPlans = client.db().collection('daily_plans');
+    const assignments = client.db().collection('assignments');
+    const assignmentEvents = client.db().collection('assignment_events');
+    const assignmentNotifications = client.db().collection('assignment_notifications');
     const auditLogs = client.db().collection('audit_logs');
     const paymentApps = client.db().collection('payment_apps');
     const imageStorage = createProductStorage(config);
@@ -71,6 +75,14 @@ async function start() {
       { unique: true, partialFilterExpression: { status: 'pending' } });
     await dailyPlans.createIndex({ ownerId: 1, date: -1, regionId: 1 });
     await prepareDailyPlanIndexes(dailyPlans);
+    await assignments.createIndex({ organizationId: 1, date: 1, status: 1, regionId: 1 });
+    await payments.createIndex({ organizationId: 1, assignmentId: 1, status: 1, receivedBy: 1 });
+    await assignments.createIndex({ organizationId: 1, 'participants.employeeId': 1, date: 1 });
+    await assignmentEvents.createIndex({ organizationId: 1, assignmentId: 1, createdAt: -1, _id: -1 });
+    await assignmentNotifications.createIndex({ organizationId: 1, recipientId: 1, createdAt: -1, _id: -1 });
+    await assignmentNotifications.createIndex({ organizationId: 1, eventId: 1, recipientId: 1 }, { unique: true });
+    const assignmentDeps = { assignments, assignmentEvents, assignmentNotifications, users, payments, now: Date.now, logger: console };
+    await closeExpiredAssignments(assignmentDeps);
     await payments.createIndex({ dailyPlanId: 1, paidAt: 1 });
     await closeExpiredPlans(dailyPlans, new Date());
     await auditLogs.createIndex({ mijoz_id: 1, createdAt: -1, _id: -1 });
@@ -110,6 +122,9 @@ async function start() {
       regionNotifications,
       customerNotifications,
       dailyPlans,
+      assignments,
+      assignmentEvents,
+      assignmentNotifications,
       auditLogs,
       paymentApps,
       counters,
@@ -121,8 +136,14 @@ async function start() {
     const server = app.listen(config.port, '0.0.0.0', () => {
       console.log(`OsonNasiya API ${config.port}-portda ishlayapti. Swagger: http://localhost:${config.port}/docs`);
     });
-    const dayCloseTimer = setInterval(() => closeExpiredPlans(dailyPlans, new Date()).catch((error) =>
-      console.error('Kunlik rejalarni yopishda xatolik:', error)), 60_000);
+    let closingDay = false;
+    const dayCloseTimer = setInterval(async () => {
+      if (closingDay) return;
+      closingDay = true;
+      try { await Promise.all([closeExpiredPlans(dailyPlans, new Date()), closeExpiredAssignments(assignmentDeps)]); }
+      catch (error) { console.error('Kunlik rejalarni yopishda xatolik:', error); }
+      finally { closingDay = false; }
+    }, 60_000);
     dayCloseTimer.unref();
 
     async function shutdown() {

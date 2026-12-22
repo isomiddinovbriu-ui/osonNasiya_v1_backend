@@ -6,7 +6,7 @@ const { regionAudit, publicRegionAudit, regionVersionFilter, restoreRegion } = r
 const { notifyRegionAction } = require('../notifications/region-notifications.service');
 
 
-function registerRegionRoutes(app, { regions, customers, dailyPlans, auditLogs, regionNotifications, users, authenticate, requireOrgAdmin, logger, now }) {
+function registerRegionRoutes(app, { regions, customers, dailyPlans, assignments, auditLogs, regionNotifications, users, authenticate, requireOrgAdmin, logger, now }) {
   async function recordAction(step, audit) {
     await step(() => auditLogs.insertOne(audit), async () => {
       if (regionNotifications) await regionNotifications.deleteMany({ auditId: audit._id });
@@ -177,6 +177,9 @@ function registerRegionRoutes(app, { regions, customers, dailyPlans, auditLogs, 
       }
       if (dailyPlans && await dailyPlans.countDocuments({ regionId: res.locals.region._id }, { limit: 1 })) {
         return res.status(409).json({ message: 'Bu hududga kunlik rejalar biriktirilgan.' });
+      }
+      if (assignments && await assignments.countDocuments({ regionId: res.locals.region._id }, { limit: 1 })) {
+        return res.status(409).json({ message: 'Bu hududga boshliq rejalari biriktirilgan.' });
       }
       const filter = regionVersionFilter(res.locals.region);
       if (hasRole(res.locals.currentUser, 'sotuvchi')) filter.createdBy = res.locals.currentUser._id;

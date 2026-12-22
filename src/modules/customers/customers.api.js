@@ -10,6 +10,7 @@ const { localDate } = require('../reports/reports.service');
 const { scheduleSummary, paymentTiming, paymentsWithSchedule } = require('../payments/payment-schedule');
 const { withRollback } = require('./rollback');
 const { attachPaymentToDailyPlan } = require('../collections/daily-plans.service');
+const { selectPaymentAssignment, recordClosedAssignmentPayment } = require('../collections/assignments.service');
 const { customerNotificationSnapshot, notifyCustomerAction } = require('../notifications/customer-notifications.service');
 
 const CREATOR_ROLES = new Set(['org_admin', 'employee']);
@@ -178,6 +179,10 @@ function publicPayment(payment) {
     timingAtReceipt: payment.timingAtReceipt ?? null,
     contractEndDate: payment.contractEndDate ?? payment.timingAtReceipt?.contractEndDate ?? null,
     dailyPlanId: payment.dailyPlanId?.toString() ?? null,
+    assignmentId: payment.assignmentId?.toString() ?? null,
+    assignmentContextId: payment.assignmentContextId?.toString() ?? null,
+    assignmentWarning: payment.assignmentWarning ?? null,
+    assignmentClosure: payment.assignmentClosure ?? null,
     paidAt: payment.paidAt,
     forMonth: payment.forMonth ?? null,
     allocations: payment.allocations ?? [],
@@ -263,7 +268,8 @@ function nearbyQuery(query) {
   return { lat, long, radiusMeters };
 }
 
-function registerCustomerRoutes(app, { authenticate, users, customers, payments, paymentApps, paymentRequests, paymentVoidRequests, paymentEditNotifications, customerNotifications, dailyPlans, auditLogs, counters, regions, productCategories, products, jwtSecret, logger, now }) {
+function registerCustomerRoutes(app, { authenticate, users, customers, payments, paymentApps, paymentRequests, paymentVoidRequests, paymentEditNotifications, customerNotifications, dailyPlans, assignments, assignmentEvents, assignmentNotifications, auditLogs, counters, regions, productCategories, products, jwtSecret, logger, now }) {
+  const assignmentDeps = { assignments, assignmentEvents, assignmentNotifications, users, payments, now, logger };
   const publicCustomer = (customer) => presentCustomer(customer, new Date(now()));
 
   async function recordCustomerAction(step, audit, customer, actor) {
@@ -360,6 +366,7 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
     const description = req.body?.description === undefined ? '' : req.body.description;
     const { groupId, sectionId, productId, regionId, lat, long, totalPrice, downPayment, termMonths, paymentDay, paymentMethod,
       cardNumber, provider, providerName } = req.body || {};
+    if (req.body?.assignmentId !== undefined && (typeof req.body.assignmentId !== 'string' || !/^[a-f\d]{24}$/i.test(req.body.assignmentId))) return res.status(400).json({ message: "assignmentId noto'g'ri." });
     if (!Number.isInteger(paymentDay) || paymentDay < 1 || paymentDay > 31) return res.status(400).json({ message: "paymentDay 1 dan 31 gacha butun son bolishi kerak." });
     if (!name || name.length > 100 || !validPhone(phoneNumber) ||
         (addPhoneNumber !== undefined && addPhoneNumber !== null &&
@@ -451,7 +458,8 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
           customerAudit._id = new ObjectId();
           await recordCustomerAction(step, customerAudit, savedCustomer, actor);
           if (initialPayment) {
-            const planId = await attachPaymentToDailyPlan(dailyPlans, initialPayment, savedCustomer, step);
+            await selectPaymentAssignment(assignmentDeps, initialPayment, savedCustomer, actor, req.body?.assignmentId, step);
+            const planId = initialPayment.assignmentWarning ? null : await attachPaymentToDailyPlan(dailyPlans, initialPayment, savedCustomer, step);
             if (planId) initialPayment.dailyPlanId = planId;
             await step(() => payments.insertOne({ ...initialPayment, customerId: result.insertedId, mijoz_id: document.mijoz_id }),
               () => payments.deleteOne({ _id: initialPayment._id }));
@@ -461,10 +469,12 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
             paymentAudit._id = new ObjectId();
             await step(() => auditLogs.insertOne(paymentAudit),
               () => auditLogs.deleteOne({ _id: paymentAudit._id }));
+            await recordClosedAssignmentPayment(assignmentDeps, step, initialPayment, savedCustomer, actor);
           }
       }, logger);
       return res.status(201).json({ customer: publicCustomer({ ...document, _id: result.insertedId, payments: initialPayment ? [initialPayment] : [] }) });
     } catch (error) {
+      if (error.status) return res.status(error.status).json({ message: error.message, ...(error.code && { code: error.code }), ...(error.assignments && { assignments: error.assignments }) });
       logger.error('Mijoz yaratishda xatolik:', error);
       return res.status(500).json({ message: 'Serverda xatolik yuz berdi.' });
     }
@@ -564,7 +574,7 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
       }, logger);
       return res.json({ customer: publicCustomer((await withPayments([updated]))[0]), audit: audit ? publicAudit(audit) : null });
     } catch (error) {
-      if (error.status) return res.status(error.status).json({ message: error.message });
+      if (error.status) return res.status(error.status).json({ message: error.message, ...(error.code && { code: error.code }), ...(error.assignments && { assignments: error.assignments }) });
       logger.error('Mijozni yangilashda xatolik:', error);
       return res.status(500).json({ message: 'Serverda xatolik yuz berdi.' });
     }
@@ -620,7 +630,7 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
       }, logger);
       return res.json({ customer: publicCustomer((await withPayments([updated]))[0]), audit: audit ? publicAudit(audit) : null });
     } catch (error) {
-      if (error.status) return res.status(error.status).json({ message: error.message });
+      if (error.status) return res.status(error.status).json({ message: error.message, ...(error.code && { code: error.code }), ...(error.assignments && { assignments: error.assignments }) });
       logger.error('Mijoz shartlarini yangilashda xatolik:', error);
       return res.status(500).json({ message: 'Serverda xatolik yuz berdi.' });
     }
@@ -635,6 +645,9 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
     }
     const { amount, method, forMonth, cardNumber, provider, providerName } = req.body || {};
     if (forMonth != null) return res.status(400).json({ message: "forMonth tanlanmaydi; tolov eng eski qarzdan avtomatik taqsimlanadi." });
+    const selectedAssignmentId = req.params.assignmentId ?? req.body?.assignmentId;
+    if (selectedAssignmentId !== undefined && (typeof selectedAssignmentId !== 'string' || !/^[a-f\d]{24}$/i.test(selectedAssignmentId))) return res.status(400).json({ message: "assignmentId noto'g'ri." });
+    if (req.params.assignmentId && req.body?.assignmentId && req.params.assignmentId.toLowerCase() !== req.body.assignmentId.toLowerCase()) return res.status(400).json({ message: 'assignmentId mos emas.' });
     const dailyPlanId = req.params.planId;
     if (!Number.isSafeInteger(amount) || amount <= 0 ||
         (forMonth != null) ||
@@ -644,7 +657,7 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
     }
     const actorId = res.locals.currentUser._id;
     const mijozId = Number(req.params.mijoz_id);
-    const requestHash = idempotencyKey ? paymentRequestHash(jwtSecret, mijozId, req.body) : null;
+    const requestHash = idempotencyKey ? paymentRequestHash(jwtSecret, mijozId, selectedAssignmentId ? { ...req.body, assignmentId: selectedAssignmentId.toLowerCase() } : req.body) : null;
     const requestFilter = idempotencyKey ? { actorId, key: idempotencyKey } : null;
     function replay(existing) {
       const legacyHash = dailyPlanId === undefined ? null : paymentRequestHash(jwtSecret, mijozId, { ...req.body, dailyPlanId });
@@ -696,7 +709,8 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
             error.status = customer ? 409 : 404;
             throw error;
           }
-          const linkedPlanId = await attachPaymentToDailyPlan(dailyPlans, payment, updated, step);
+          await selectPaymentAssignment(assignmentDeps, payment, updated, res.locals.currentUser, selectedAssignmentId, step);
+          const linkedPlanId = payment.assignmentWarning ? null : await attachPaymentToDailyPlan(dailyPlans, payment, updated, step);
           if (linkedPlanId) payment.dailyPlanId = linkedPlanId;
           await step(() => payments.insertOne({ ...payment, customerId: updated._id, mijoz_id: updated.mijoz_id }),
             () => payments.deleteOne({ _id: payment._id }));
@@ -712,6 +726,7 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
             after: { payment: paymentSnapshot(payment), balance: balanceSnapshot(updated) } });
           paymentAudit._id = new ObjectId();
           await step(() => auditLogs.insertOne(paymentAudit), () => auditLogs.deleteOne({ _id: paymentAudit._id }));
+          await recordClosedAssignmentPayment(assignmentDeps, step, payment, updated, res.locals.currentUser);
           if (requestFilter) {
             savedResponse = { paymentId: payment._id.toString(), payment: publicPayment({ ...payment, remainingBalanceAfter: updated.remainingBalance }),
               customer: publicCustomer((await withPayments([updated]))[0]) };
@@ -728,11 +743,12 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
           if (existing) return replay(existing);
         } catch (lookupError) { logger.error('Takroriy to‘lovni tekshirishda xatolik:', lookupError); }
       }
-      if (error.status) return res.status(error.status).json({ message: error.message });
+      if (error.status) return res.status(error.status).json({ message: error.message, ...(error.code && { code: error.code }), ...(error.assignments && { assignments: error.assignments }) });
       logger.error('To‘lovni yozishda xatolik:', error);
       return res.status(500).json({ message: 'Serverda xatolik yuz berdi.' });
     }
   }
+  app.post('/assignments/:assignmentId/customers/:mijoz_id/payments', authenticate, addPaymentHandler);
   app.post('/customers/:mijoz_id/payments', authenticate, addPaymentHandler);
   app.post('/daily-plans/:planId/customers/:mijoz_id/payments', authenticate, addPaymentHandler);
 
@@ -869,7 +885,7 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
       return res.json({ payment: publicCustomer(hydrated).payments.find((item) => item.paymentId === paymentId.toString()),
         customer: publicCustomer(hydrated), audit: audit ? publicAudit(audit) : null });
     } catch (error) {
-      if (error.status) return res.status(error.status).json({ message: error.message });
+      if (error.status) return res.status(error.status).json({ message: error.message, ...(error.code && { code: error.code }), ...(error.assignments && { assignments: error.assignments }) });
       logger.error('To‘lovni tahrirlashda xatolik:', error);
       return res.status(500).json({ message: 'Serverda xatolik yuz berdi.' });
     }
@@ -980,7 +996,7 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
       }, logger);
       return res.json({ payment: publicPayment(updatedPayment), customer: publicCustomer((await withPayments([updatedCustomer]))[0]), audit: publicAudit(audit) });
     } catch (error) {
-      if (error.status) return res.status(error.status).json({ message: error.message });
+      if (error.status) return res.status(error.status).json({ message: error.message, ...(error.code && { code: error.code }), ...(error.assignments && { assignments: error.assignments }) });
       logger.error('To‘lovni bekor qilishda xatolik:', error);
       return res.status(500).json({ message: 'Serverda xatolik yuz berdi.' });
     }

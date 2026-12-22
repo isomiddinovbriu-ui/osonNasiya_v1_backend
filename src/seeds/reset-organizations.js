@@ -7,7 +7,8 @@ const { createProductStorage } = require('../config/product-storage');
 
 const COLLECTIONS = ['organizations', 'login_requests', 'refresh_sessions', 'regions', 'customers', 'contact_events',
   'counters', 'product_categories', 'products', 'payments', 'payment_requests', 'payment_void_requests',
-  'payment_edit_notifications', 'product_notifications', 'region_notifications', 'customer_notifications', 'daily_plans', 'audit_logs', 'payment_apps'];
+  'payment_edit_notifications', 'product_notifications', 'region_notifications', 'customer_notifications', 'daily_plans',
+  'assignments', 'assignment_events', 'assignment_notifications', 'audit_logs', 'payment_apps'];
 
 async function resetOrganizations(db, { apply = false, imageStorage, config }) {
   const names = (await db.listCollections({}, { nameOnly: true }).toArray()).map((row) => row.name);

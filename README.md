@@ -186,6 +186,52 @@ Mahsulotning `universalId` maydoni `UD-YYMMDDNNN` ko‘rinishida avtomatik beril
 
 Mahsulot yaratishda `warrantyPeriod` majburiy: `1.6` — 1 yil 6 oy. 10 yoki 11 oy uchun `"1.10"` yoki `"1.11"` matnini yuboring. Maydonni `PATCH /products/{id}` orqali yangilash mumkin; eski mahsulotlarda javob qiymati `null` bo‘ladi.
 
+## Boshliq belgilaydigan rejalar
+
+Bu rejalar xodimning shaxsiy `/daily-plans` rejalaridan alohida. Boshliq bir hududga bir yoki bir nechta xodimni istalgan kelajak sanalariga yuboradi. Sana va vaqt chegaralari `Asia/Tashkent` bo‘yicha hisoblanadi. Hozircha avtomatik tavsiya algoritmi qo‘shilmagan.
+
+| Amal | API | Body yoki filtr |
+| --- | --- | --- |
+| Rejalar yaratish | `POST /assignments` | `regionId`, `employeeIds`, `dates` yoki `startDate` + `endDate`; ixtiyoriy `weekdays`, `title`, `note` |
+| Ro‘yxat | `GET /assignments` | `from`, `to`, `regionId`, `employeeId`, `page`, `limit` |
+| Tafsilot | `GET /assignments/:id` | Body yo‘q |
+| Tahrirlash/yordamchi qo‘shish | `PATCH /assignments/:id` | `date`, `regionId`, `addEmployeeIds`, `title`, `note` |
+| Xodim boshlashi | `POST /assignments/:id/start` | `{}` |
+| Xodim yakunlash belgisi | `POST /assignments/:id/finish` | `{}` |
+| Boshliq yopishi | `POST /assignments/:id/close` | `{}` |
+| Tarix | `GET /assignments/:id/events` | `page`, `limit` |
+| Shu rejadan to‘lov | `POST /assignments/:assignmentId/customers/:mijoz_id/payments` | Oddiy to‘lov body-si |
+
+Yaratish/tahrirlash/yopish faqat tashkilot boshlig‘i uchun. Xodim o‘ziga biriktirilgan rejalarni ko‘radi va o‘z holatini boshqaradi; boshliq tashkilotidagi barcha ishtirokchilarning natijalarini ko‘radi. `super_admin` rejalarni faqat o‘qiydi. Xodimga boshqa ishtirokchining to‘lov/mijoz tafsilotlari berilmaydi.
+
+Masalan, `POST /assignments`:
+
+```json
+{
+  "regionId": "<hudud ObjectId>",
+  "employeeIds": ["<Ali ObjectId>", "<Vali ObjectId>"],
+  "startDate": "2027-01-04",
+  "endDate": "2027-01-31",
+  "weekdays": [1, 3, 5],
+  "title": "Chilonzor mijozlari",
+  "note": "Qarzdor mijozlardan to‘lov olish"
+}
+```
+
+`weekdays`: dushanba 1, yakshanba 7; berilmasa oraliqdagi barcha kunlar. Alohida sanalar uchun `dates: ["2027-01-04", "2027-01-09"]` yuboriladi, oraliq bilan aralashtirilmaydi. Bir so‘rovda 366 kungacha va 100 tagacha xodim. Har sana alohida reja, umumiy `batchId` bilan yaratiladi. Javob: `batchId`, `count`, `assignments`.
+
+Rejada `status`, `revision`, `participants`, `totalAmount`, `paymentCount`, yaratilgan/yopilgan vaqt va bajaruvchi ID-lari qaytadi. Har ishtirokchida `employeeId`, `assignedAt`, `startedAt`, `finishedAt`, `status`, `amount`, `paymentCount` bor. Yordamchi `addEmployeeIds` bilan qo‘shiladi; avvalgi xodim va uning natijalari saqlanadi. Kimdir boshlagach hudud/sana o‘zgarmaydi. Boshlash/yakunlash jismoniy manzilga borilganini GPS orqali tasdiqlamaydi.
+
+Xodim reja sanasida o‘zi `start` bosadi. `finish` faqat yakunlash belgisidir: undan keyingi mos to‘lovlar ham shu kun oxirigacha rejaga kiradi. Boshliq `close` bossa `closed_by_admin`; kun oxirida `closed_by_day_end`. Boshlamagan xodim `not_started`, boshlagan lekin yakunlamagan xodim `started_not_finished` bo‘ladi. Kun oxiri serverdagi daqiqalik tekshiruv va API murojaatlarida hisoblanadi; alohida cron kerak emas. Server qayta ishga tushganda o‘tgan kunlar ham yopiladi.
+
+Oddiy mijoz to‘lovida bitta mos boshlangan reja avtomatik topiladi. Bir nechta bo‘lsa `409`, `code: "ASSIGNMENT_SELECTION_REQUIRED"` va `assignments` variantlari qaytadi. Keyingi so‘rovda ixtiyoriy `assignmentId` yuboriladi yoki reja to‘lov API-si ishlatiladi. `POST /customers` boshlang‘ich to‘loviga ham shu qoida tegishli. Bir to‘lov ham shaxsiy reja, ham boshliq rejasi bilan bog‘lanishi mumkin; umumiy tushumda bir marta hisoblanadi. O‘zgartirilgan/bekor qilingan to‘lovlar reja summasida ham aks etadi.
+
+Boshliq yopgan reja sahifasidan to‘lov qabul qilinsa pul oddiy tushum bo‘ladi: `assignmentId: null`, `assignmentContextId`, `assignmentWarning: "closed_by_admin"`, `assignmentClosure` qaytadi. Reja va shaxsiy reja summasiga qo‘shilmaydi. `assignment.closed_payment_received` tarixi haqiqiy `paymentId`, summa, mijoz, yopgan boshliq va izoh bilan saqlanadi; xodim va boshliqqa xabar boradi. Yangi moliyaviy nusxa yaratilmaydi. `Idempotency-Key` bilan qayta urinish to‘lov va xabarni takrorlamaydi.
+
+Bildirishnomalar: `GET /notifications/assignments?page=1&limit=20&is_read=false`, `PATCH /notifications/assignments/:id/read`, `PATCH /notifications/assignments/read-all`. O‘qilganlik har xodim va faol rol uchun alohida. Biriktirish, o‘zgarish, yopilish, boshlash/yakunlash va boshlanmagan xodimlar haqida tegishli xodim/boshliqqa xabar beriladi. Yangi xodimga unga biriktirilmagan eski rejalar yuborilmaydi.
+
+Yangi kolleksiyalar: `assignments`, `assignment_events`, `assignment_notifications`; indekslar server ishga tushganda yaratiladi. Tekshiruv: `npm run test:assignments`. Yozuvlar mavjud loyihadagi kompensatsion rollback orqali qaytariladi; jarayon uzilishi yoki bir vaqtdagi murakkab o‘zgarishlar uchun MongoDB tranzaksiyasi kafolati yo‘q.
+
 ## Mijoz ma'lumotlarini tuzatish
 
 `PATCH /customers/{mijoz_id}` mijozning `name`, `phoneNumber`, `addPhoneNumber`, `address`, `lat` va `long` maydonlarini tuzatadi. Koordinatalar doim birga yuboriladi; qo'shimcha telefon yoki manzilni `null` bilan tozalash mumkin. `assignedTo` maydoniga mavjud sotuvchi/yig'uvchi ID sini faqat `org_admin` biriktiradi yoki `null` bilan olib tashlaydi. `GET /customers?assignedTo=<userId>` biriktirilgan mijozlarni topadi. Masalan: `{"phoneNumber":"+998901234567","address":"Toshkent, Yunusobod"}`. Haqiqiy o'zgarishlar `customer.updated` audit yozuvida har bir o'zgargan maydonning oldingi va yangi qiymati bilan saqlanadi. Bir xil qiymatni yuborish yangi audit yaratmaydi (`audit: null`).

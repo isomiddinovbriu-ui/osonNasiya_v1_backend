@@ -9,6 +9,7 @@ const { registerCustomerRoutes } = require('./modules/customers/customers.api');
 const { registerContactRoutes } = require('./modules/contacts/contacts.api');
 const { registerWorklistRoutes } = require('./modules/collections/worklist.api');
 const { registerDailyPlanRoutes } = require('./modules/collections/daily-plans.api');
+const { registerAssignmentRoutes } = require('./modules/collections/assignments.api');
 const { registerCatalogRoutes } = require('./modules/catalog/catalog.api');
 const { registerPaymentRoutes } = require('./modules/payments/payments.api');
 const { registerPaymentEditNotificationRoutes } = require('./modules/payments/payment-edit-notifications.api');
@@ -43,8 +44,10 @@ const docsHtml = `<!doctype html>
 </body>
 </html>`;
 
-function createApp({ organizations, users, loginRequests, refreshSessions, regions, customers, contacts, payments, paymentApps, paymentRequests, paymentVoidRequests, paymentEditNotifications, productNotifications, regionNotifications, customerNotifications, dailyPlans, auditLogs, counters, productCategories, products, imageStorage, jwtSecret, logger = console, now = Date.now }) {
+function createApp({ organizations, users, loginRequests, refreshSessions, regions, customers, contacts, payments, paymentApps, paymentRequests, paymentVoidRequests, paymentEditNotifications, productNotifications, regionNotifications, customerNotifications, dailyPlans, assignments, assignmentEvents, assignmentNotifications, auditLogs, counters, productCategories, products, imageStorage, jwtSecret, logger = console, now = Date.now }) {
   if (!organizations) throw new Error('organizations collection kerak.');
+  if ([assignments, assignmentEvents, assignmentNotifications].some(Boolean) &&
+      ![assignments, assignmentEvents, assignmentNotifications].every(Boolean)) throw new Error('assignments, assignmentEvents va assignmentNotifications birga kerak.');
   if (!users || !loginRequests || !refreshSessions || !regions || !customers || !payments || !paymentApps || !paymentRequests || !auditLogs || !jwtSecret) throw new Error('users, loginRequests, refreshSessions, regions, customers, payments, paymentApps, paymentRequests, auditLogs va jwtSecret kerak.');
 
   const app = express();
@@ -73,15 +76,16 @@ function createApp({ organizations, users, loginRequests, refreshSessions, regio
   // Authentication and organization management use global identity repositories.
   // Every business repository is scoped by the authenticated organization.
   [users, regions, customers, contacts, payments, paymentRequests, paymentVoidRequests,
-    paymentEditNotifications, productNotifications, regionNotifications, customerNotifications, dailyPlans, auditLogs, productCategories, products] =
+    paymentEditNotifications, productNotifications, regionNotifications, customerNotifications, dailyPlans, assignments, assignmentEvents, assignmentNotifications, auditLogs, productCategories, products] =
     [users, regions, customers, contacts, payments, paymentRequests, paymentVoidRequests,
-      paymentEditNotifications, productNotifications, regionNotifications, customerNotifications, dailyPlans, auditLogs, productCategories, products].map(scopedCollection);
+      paymentEditNotifications, productNotifications, regionNotifications, customerNotifications, dailyPlans, assignments, assignmentEvents, assignmentNotifications, auditLogs, productCategories, products].map(scopedCollection);
   registerUserRoutes(app, { users, customers, products, productNotifications, regionNotifications, customerNotifications, auditLogs, authenticate, requireOrgAdmin, imageStorage, logger, now });
-  registerRegionRoutes(app, { regions, customers, dailyPlans, auditLogs, regionNotifications, users, authenticate, requireOrgAdmin, logger, now });
-  registerCustomerRoutes(app, { authenticate, users, customers, payments, paymentApps, paymentRequests, paymentVoidRequests, paymentEditNotifications, customerNotifications, dailyPlans, auditLogs, counters, regions, productCategories, products, jwtSecret, logger, now });
+  registerRegionRoutes(app, { regions, customers, dailyPlans, assignments, auditLogs, regionNotifications, users, authenticate, requireOrgAdmin, logger, now });
+  registerCustomerRoutes(app, { authenticate, users, customers, payments, paymentApps, paymentRequests, paymentVoidRequests, paymentEditNotifications, customerNotifications, dailyPlans, assignments, assignmentEvents, assignmentNotifications, auditLogs, counters, regions, productCategories, products, jwtSecret, logger, now });
   if (contacts) registerContactRoutes(app, { authenticate, customers, contacts, payments, logger, now });
   registerWorklistRoutes(app, { authenticate, customers, logger, now });
   if (dailyPlans) registerDailyPlanRoutes(app, { authenticate, dailyPlans, regions, customers, logger, now });
+  if (assignments) registerAssignmentRoutes(app, { assignments, assignmentEvents, assignmentNotifications, users, regions, payments, authenticate, requireOrgAdmin, now, logger });
   registerPaymentRoutes(app, { authenticate, paymentApps, logger });
   if (paymentEditNotifications) registerPaymentEditNotificationRoutes(app, { authenticate, requireSuperAdmin: requireOrgAdmin, paymentEditNotifications, logger, now });
   registerMonthlyPaymentNotificationRoutes(app, { authenticate, customers, payments, logger, now });
