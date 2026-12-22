@@ -19,6 +19,7 @@ const { registerRegionNotificationRoutes } = require('./modules/notifications/re
 const { registerCustomerNotificationRoutes } = require('./modules/notifications/customer-notifications.api');
 const { registerVoidRequestRoutes } = require('./modules/payments/void-requests.api');
 const { registerReportRoutes } = require('./modules/reports/reports.api');
+const { registerSellerSalesRoutes } = require('./modules/reports/seller-sales.api');
 const { registerDashboardRoutes } = require('./modules/dashboard/dashboard.api');
 const { registerPaymentNotificationRoutes } = require('./modules/notifications/payment-notifications.api');
 const openapi = require('./openapi.json');
@@ -96,6 +97,7 @@ function createApp({ organizations, users, loginRequests, refreshSessions, regio
   if (customerNotifications) registerCustomerNotificationRoutes(app, { authenticate, customerNotifications, now });
   if (paymentVoidRequests && dailyPlans) registerVoidRequestRoutes(app, { authenticate, paymentVoidRequests, payments, dailyPlans, logger, now });
   registerReportRoutes(app, { authenticate, customers, payments, regions, users, logger, now });
+  registerSellerSalesRoutes(app, { authenticate, customers, logger, now });
   registerDashboardRoutes(app, { authenticate, customers, payments, logger, now });
   if (productCategories && products && imageStorage) {
     if (!productNotifications) throw new Error('productNotifications collection kerak.');

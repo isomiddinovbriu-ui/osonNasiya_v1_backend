@@ -61,6 +61,137 @@
     }
   ],
   "paths": {
+    "/reports/my-sales": {
+      "get": {
+        "tags": [
+          "Reports"
+        ],
+        "summary": "Sotuvchining ozi yaratgan mijozlari va sotgan mahsulotlari royxati",
+        "description": "Only employee in active sotuvchi mode. Seller and organization come from token; createdBy/sellerId/organizationId parameters are rejected. One row per customer sale. Date filters use sale creation in Asia/Tashkent, default all time. date cannot mix with from/to; bounds inclusive and may be open-ended. Totals cover all matching sales, independent of pagination. Financial balances are current, including later payments by any collector, edits and voids. totalPaidAmount includes downPaymentAmount. This is not receipt-period cash revenue. Product name is the stored sale name; missing catalog products do not erase sales. Existing admin reports remain separate.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "regionId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{24}$"
+            }
+          },
+          {
+            "name": "productId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{24}$"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "description": "Literal case-insensitive customer name, phones, sold product name; numeric mijoz_id also matched"
+          },
+          {
+            "name": "paymentStatus",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "paid",
+                "debt"
+              ],
+              "default": "all"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Own sales, newest first. Empty filters or page return an empty sales array with matching totals.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SellerSalesReport"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid or unknown filter"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Active seller mode required"
+          },
+          "500": {
+            "description": "Server error"
+          }
+        }
+      }
+    },
     "/notifications/payments": {
       "get": {
         "tags": [
@@ -6408,6 +6539,237 @@
       }
     },
     "schemas": {
+    "SellerSale": {
+      "type": "object",
+      "properties": {
+        "customerId": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{24}$"
+        },
+        "mijoz_id": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "customerName": {
+          "type": "string"
+        },
+        "phoneNumber": {
+          "type": "string",
+          "nullable": true
+        },
+        "addPhoneNumber": {
+          "type": "string",
+          "nullable": true
+        },
+        "address": {
+          "type": "string",
+          "nullable": true
+        },
+        "regionId": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{24}$",
+          "nullable": true
+        },
+        "regionName": {
+          "type": "string",
+          "nullable": true
+        },
+        "productId": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{24}$",
+          "nullable": true
+        },
+        "productName": {
+          "type": "string",
+          "nullable": true
+        },
+        "productUniversalId": {
+          "type": "string",
+          "nullable": true
+        },
+        "groupId": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{24}$",
+          "nullable": true
+        },
+        "sectionId": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{24}$",
+          "nullable": true
+        },
+        "totalPrice": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "downPayment": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "totalPaid": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "remainingBalance": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "termMonths": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "paymentDay": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 31
+        },
+        "firstPaymentDate": {
+          "type": "string",
+          "format": "date"
+        },
+        "contractEndDate": {
+          "type": "string",
+          "format": "date"
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": [
+            "paid",
+            "debt"
+          ]
+        },
+        "description": {
+          "type": "string"
+        },
+        "createdBy": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{24}$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "saleDate": {
+          "type": "string",
+          "format": "date"
+        }
+      }
+    },
+    "SellerSalesSummary": {
+      "type": "object",
+      "properties": {
+        "salesCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "soldAmount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "downPaymentAmount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "totalPaidAmount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "remainingAmount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "fullyPaidCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "debtorCount": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "SellerSalesReport": {
+      "type": "object",
+      "properties": {
+        "scope": {
+          "type": "string",
+          "enum": [
+            "me"
+          ]
+        },
+        "sellerId": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{24}$"
+        },
+        "timezone": {
+          "type": "string",
+          "enum": [
+            "Asia/Tashkent"
+          ]
+        },
+        "asOf": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "date": {
+          "type": "string",
+          "format": "date",
+          "nullable": true
+        },
+        "from": {
+          "type": "string",
+          "format": "date",
+          "nullable": true
+        },
+        "to": {
+          "type": "string",
+          "format": "date",
+          "nullable": true
+        },
+        "regionId": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{24}$",
+          "nullable": true
+        },
+        "productId": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{24}$",
+          "nullable": true
+        },
+        "search": {
+          "type": "string",
+          "nullable": true
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": [
+            "all",
+            "paid",
+            "debt"
+          ]
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "summary": {
+          "$ref": "#/components/schemas/SellerSalesSummary"
+        },
+        "sales": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/SellerSale"
+          }
+        }
+      }
+    },
     "PaymentReceivedNotification": {
       "type": "object",
       "properties": {

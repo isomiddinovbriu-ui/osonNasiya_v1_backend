@@ -64,6 +64,7 @@ async function start() {
     await contacts.createIndex({ promisedDate: 1, customerId: 1 });
     await customers.createIndex({ productId: 1 });
     await customers.createIndex({ createdAt: 1 });
+    await customers.createIndex({ organizationId: 1, createdBy: 1, createdAt: -1, _id: -1 });
     await customers.createIndex({ remainingBalance: 1 });
     await customers.createIndex({ lat: 1 });
     await prepareCustomerIds(customers, counters);

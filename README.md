@@ -186,6 +186,20 @@ Mahsulotning `universalId` maydoni `UD-YYMMDDNNN` ko‘rinishida avtomatik beril
 
 Mahsulot yaratishda `warrantyPeriod` majburiy: `1.6` — 1 yil 6 oy. 10 yoki 11 oy uchun `"1.10"` yoki `"1.11"` matnini yuboring. Maydonni `PATCH /products/{id}` orqali yangilash mumkin; eski mahsulotlarda javob qiymati `null` bo‘ladi.
 
+## Sotuvchining mijoz va mahsulot savdolari hisoboti
+
+`GET /reports/my-sales` faqat faol `sotuvchi` rolidagi xodimga o‘zi yaratgan mijoz/savdo yozuvlarini beradi. Sotuvchi tokendan olinadi: `createdBy`, `sellerId`, `organizationId` bilan boshqa odam tanlanmaydi. Pulni keyin boshqa xodim olsa yoki mijoz boshqa xodimga biriktirilsa ham savdo yaratgan sotuvchida qoladi. Boshliqning mavjud `/reports/sales` hisoboti alohida saqlangan.
+
+Misol: `/reports/my-sales?from=2026-12-01&to=2026-12-31&paymentStatus=debt&page=1&limit=20`.
+
+Ixtiyoriy filtrlar: `date=YYYY-MM-DD` yoki `from`/`to` (bitta chegara ham mumkin, ikkala kun ham kiradi); `regionId`; `productId`; `search` (mijoz nomi, telefonlar, sotilgan mahsulot nomi, raqamli `mijoz_id`); `paymentStatus=all|paid|debt`; `page=1`; `limit=20` (maksimal 100). Sana berilmasa barcha davr olinadi. `date` bilan `from`/`to` aralashtirilmaydi. Sana mijoz/savdo yaratilgan vaqt bo‘yicha `Asia/Tashkent` da filtrlanadi. Eng yangi savdo birinchi.
+
+Javob: `{scope:"me", sellerId, timezone, asOf, date, from, to, regionId, productId, search, paymentStatus, total, page, limit, summary, sales}`. `summary` barcha filtrlangan yozuvlar bo‘yicha hisoblanadi: `salesCount`, `soldAmount`, `downPaymentAmount`, `totalPaidAmount`, `remainingAmount`, `fullyPaidCount`, `debtorCount`. `totalPaidAmount` boshlang‘ich to‘lovni ham o‘z ichiga oladi; `downPaymentAmount` unga qayta qo‘shilmaydi. Bu tanlangan davr savdolarining joriy to‘langan summasi, sotuvchining aynan o‘sha davrda olgan naqd tushumi emas. `asOf` javob hisoblangan vaqt, tarixiy balans tanlash filtri emas.
+
+`sales` ichidagi har yozuv: `customerId`, `mijoz_id`, `customerName`, `phoneNumber`, `addPhoneNumber`, `address`, `regionId`, `regionName`, `productId`, `productName`, `productUniversalId`, `groupId`, `sectionId`, `totalPrice`, `downPayment`, `totalPaid`, `remainingBalance`, `termMonths`, `paymentDay`, `firstPaymentDate`, `contractEndDate`, `paymentStatus`, `description`, `createdBy`, `createdAt`, `saleDate`. Mahsulot nomi savdoda saqlangan nomdan, `productUniversalId` esa mavjud katalogdan olinadi; katalog yozuvi yo‘q bo‘lsa `null`, savdo ro‘yxatdan yo‘qolmaydi. Hudud nomi joriy hududdan olinadi. `createdAt` aniq vaqt, `saleDate` Toshkentdagi kun. To‘lov tahrir/bekor qilishlari `totalPaid` va `remainingBalance` da aks etadi. To‘lovlar tarixi ushbu ro‘yxatda takrorlanmaydi.
+
+Har qator bitta mijozga mahsulot sotish yozuvini bildiradi; bir mahsulot turidan bir nechta mijozga sotilsa alohida qatorlar qaytadi. Telefon bo‘yicha odamlar yoki mahsulot turlari guruhlanmaydi. Test: `npm run test:seller-sales`. Sotuvchi va sana bo‘yicha indeks server ishga tushganda yaratiladi.
+
 ## Hudud bo‘yicha to‘lov bildirishnomalari
 
 Har bir yangi haqiqiy to‘lov (boshlang‘ich, oddiy, shaxsiy reja yoki boshliq rejasi orqali) tashkilot boshlig‘iga `payment.received` xabarini yaratadi. Bir to‘lov uchun bitta xabar; `Idempotency-Key` bilan qayta yuborish takrorlamaydi. Xabar yozilishi muvaffaqiyatsiz bo‘lsa, to‘lov/mijoz o‘zgarishlari mavjud kompensatsion rollback orqali qaytariladi. Xodimlar ushbu boshliq xabarlarini ko‘rmaydi.
