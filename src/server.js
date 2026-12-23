@@ -7,6 +7,7 @@ const { readConfig } = require('./config/config');
 const { createProductStorage } = require('./config/product-storage');
 const { prepareCustomerIds } = require('./modules/customers/customer-id.service');
 const { prepareProductIds } = require('./modules/catalog/product-id.service');
+const { migrateCatalogGroups } = require('./modules/catalog/catalog-groups.migrate');
 const { migratePayments } = require('./modules/payments/payments.migrate');
 const { backfillPaymentAllocations } = require('./modules/payments/payment-allocations');
 const { seedPaymentApps } = require('./modules/payments/payment-apps.seed');
@@ -114,6 +115,7 @@ async function start() {
     await seedPaymentApps(paymentApps);
     await productCategories.createIndex({ organizationId: 1, parentId: 1, nameKey: 1 }, { unique: true });
     await products.createIndex({ categoryId: 1, createdAt: -1 });
+    await migrateCatalogGroups(productCategories, products);
     await prepareProductIds(products, counters);
 
     const app = createApp({

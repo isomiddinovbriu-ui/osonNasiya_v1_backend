@@ -44,7 +44,7 @@ function registerSellerSalesRoutes(app, { authenticate, customers, logger, now }
             { $lookup: { from: 'products', localField: 'productId', foreignField: '_id', as: 'product' } },
             { $project: { _id: 1, mijoz_id: 1, name: 1, phoneNumber: 1, addPhoneNumber: 1, address: 1,
               regionId: 1, 'region.name': 1, productId: 1, productName: 1, 'product.universalId': 1,
-              groupId: 1, sectionId: 1, totalPrice: 1, downPayment: 1, totalPaid: 1, remainingBalance: 1,
+              groupId: 1, totalPrice: 1, downPayment: 1, totalPaid: 1, remainingBalance: 1,
               termMonths: 1, paymentDay: 1, paymentStartMonth: 1, description: 1, createdAt: 1, createdBy: 1 } }],
         } },
       ]).toArray();
@@ -62,7 +62,7 @@ function registerSellerSalesRoutes(app, { authenticate, customers, logger, now }
             regionId: row.regionId?.toString() ?? null, regionName: row.region[0]?.name ?? null,
             productId: row.productId?.toString() ?? null, productName: row.productName ?? null,
             productUniversalId: row.product[0]?.universalId ?? null, groupId: row.groupId?.toString() ?? null,
-            sectionId: row.sectionId?.toString() ?? null, totalPrice: row.totalPrice, downPayment: row.downPayment,
+            totalPrice: row.totalPrice, downPayment: row.downPayment,
             totalPaid: row.totalPaid, remainingBalance: row.remainingBalance, termMonths: row.termMonths,
             paymentStartMonth: row.paymentStartMonth === 'sale_month' ? 'sale_month' : 'next_month',
             paymentDay: row.paymentDay ?? Number(saleDate.slice(8)),

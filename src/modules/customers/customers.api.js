@@ -16,7 +16,7 @@ const { customerNotificationSnapshot, notifyCustomerAction } = require('../notif
 const { notifyPaymentReceived } = require('../notifications/payment-notifications.service');
 
 const CREATOR_ROLES = new Set(['org_admin', 'employee']);
-const ID_FILTERS = ['regionId', 'groupId', 'sectionId', 'productId', 'createdBy', 'assignedTo', 'paymentId', 'receivedBy'];
+const ID_FILTERS = ['regionId', 'groupId', 'productId', 'createdBy', 'assignedTo', 'paymentId', 'receivedBy'];
 const TEXT_FILTERS = ['name', 'productName', 'description'];
 const SEARCH_FIELDS = [...TEXT_FILTERS, 'phoneNumber', 'addPhoneNumber'];
 const NUMBER_FILTERS = {
@@ -211,7 +211,6 @@ function presentCustomer(customer, asOf) {
     assignedTo: customer.assignedTo?.toString() ?? null,
     productName: customer.productName,
     groupId: customer.groupId?.toString() || null,
-    sectionId: customer.sectionId?.toString() || null,
     productId: customer.productId?.toString() || null,
     regionId: customer.regionId.toString(),
     lat: customer.lat ?? null,
@@ -370,14 +369,15 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
     const addPhoneNumber = req.body?.addPhoneNumber;
     const address = req.body?.address;
     const description = req.body?.description === undefined ? '' : req.body.description;
-    const { groupId, sectionId, productId, regionId, lat, long, totalPrice, downPayment, termMonths, paymentDay, paymentMethod,
+    const { groupId, productId, regionId, lat, long, totalPrice, downPayment, termMonths, paymentDay, paymentMethod,
       cardNumber, provider, providerName } = req.body || {};
+    if (req.body?.sectionId !== undefined && req.body.sectionId !== null) return res.status(400).json({ message: 'sectionId endi ishlatilmaydi. Guruh va mahsulotni tanlang.' });
     if (req.body?.assignmentId !== undefined && (typeof req.body.assignmentId !== 'string' || !/^[a-f\d]{24}$/i.test(req.body.assignmentId))) return res.status(400).json({ message: "assignmentId noto'g'ri." });
     if (!Number.isInteger(paymentDay) || paymentDay < 1 || paymentDay > 31) return res.status(400).json({ message: "paymentDay 1 dan 31 gacha butun son bolishi kerak." });
     if (!name || name.length > 100 || !validPhone(phoneNumber) ||
         (addPhoneNumber !== undefined && addPhoneNumber !== null &&
           (typeof addPhoneNumber !== 'string' || (addPhoneNumber.trim() !== '' && !validPhone(addPhoneNumber.trim())))) ||
-        !ObjectId.isValid(groupId) || !ObjectId.isValid(sectionId) || !ObjectId.isValid(productId) ||
+        !ObjectId.isValid(groupId) || !ObjectId.isValid(productId) ||
         !ObjectId.isValid(regionId) || !Number.isSafeInteger(totalPrice) || totalPrice <= 0 ||
         typeof lat !== 'number' || !Number.isFinite(lat) || lat < -90 || lat > 90 ||
         typeof long !== 'number' || !Number.isFinite(long) || long < -180 || long > 180 ||
@@ -386,7 +386,7 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
         (downPayment === 0 && (paymentMethod != null || cardNumber !== undefined || provider !== undefined || providerName !== undefined)) ||
         typeof description !== 'string' || description.length > 1000 ||
         (address !== undefined && address !== null && (typeof address !== 'string' || address.trim().length > 500))) {
-      return res.status(400).json({ message: 'Mijoz, telefon raqamlari, guruh, bo‘lim, mahsulot, hudud, lat, long, narx, muddat va boshlang‘ich to‘lov ma’lumotlarini to‘g‘ri kiriting.' });
+      return res.status(400).json({ message: 'Mijoz, telefon raqamlari, guruh, mahsulot, hudud, lat, long, narx, muddat va boshlang‘ich to‘lov ma’lumotlarini to‘g‘ri kiriting.' });
     }
 
     let initialDetails = null;
@@ -399,16 +399,15 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
       const region = await regions.findOne({ _id: new ObjectId(regionId) });
       if (!region) return res.status(404).json({ message: 'Hudud topilmadi.' });
 
-      const [group, section, product] = await Promise.all([
+      const [group, product] = await Promise.all([
         productCategories.findOne({ _id: new ObjectId(groupId) }),
-        productCategories.findOne({ _id: new ObjectId(sectionId) }),
         products.findOne({ _id: new ObjectId(productId) }),
       ]);
-      if (!group || !section || !product) {
-        return res.status(404).json({ message: 'Guruh, bo‘lim yoki mahsulot topilmadi.' });
+      if (!group || !product) {
+        return res.status(404).json({ message: 'Guruh yoki mahsulot topilmadi.' });
       }
-      if (group.parentId || !section.parentId?.equals(group._id) || !product.categoryId.equals(section._id)) {
-        return res.status(400).json({ message: 'Mahsulot, bo‘lim va guruh o‘zaro mos emas.' });
+      if (group.parentId || !product.categoryId.equals(group._id)) {
+        return res.status(400).json({ message: 'Mahsulot va guruh o‘zaro mos emas.' });
       }
       if (product.minSellingPrice != null && totalPrice < product.minSellingPrice) {
         return res.status(400).json({ message: 'Sotuv narxi mahsulotning eng past sotilish narxidan kam bo‘lmasligi kerak.' });
@@ -436,7 +435,6 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
         assignedTo: null,
         productName: product.name,
         groupId: group._id,
-        sectionId: section._id,
         productId: product._id,
         regionId: region._id,
         lat,

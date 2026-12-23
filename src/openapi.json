@@ -53,7 +53,7 @@
     },
     {
       "name": "Catalog",
-      "description": "Mahsulot guruhlari, bo'limlari va mahsulotlar"
+      "description": "Mahsulot guruhlari va mahsulotlar"
     },
     {
       "name": "Assignments",
@@ -2258,7 +2258,7 @@
         "tags": [
           "Catalog"
         ],
-        "summary": "Guruh yoki bo'lim yaratish (product_creator yoki org_admin)",
+        "summary": "Guruh yaratish (product_creator yoki org_admin)",
         "security": [
           {
             "bearerAuth": []
@@ -2300,8 +2300,8 @@
         "tags": [
           "Catalog"
         ],
-        "summary": "Guruh va bo'limlar ro'yxati",
-        "description": "parentId=null asosiy guruhlarni, parentId=<id> uning bo'limlarini beradi. search nom bo'yicha qidiradi (harf katta-kichikligiga sezgir emas) va parentId bilan birga ishlaydi. Natijalar createdAt bo'yicha eng yangisidan boshlab tartiblanadi.",
+        "summary": "Guruhlar ro'yxati",
+        "description": "Faqat asosiy guruhlar qaytadi. search nom bo‘yicha qidiradi. Ichki bo‘limlar mavjud emas. parentId berilmaydi yoki null satri yuboriladi.",
         "security": [
           {
             "bearerAuth": []
@@ -2312,7 +2312,10 @@
             "name": "parentId",
             "in": "query",
             "schema": {
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "null"
+              ]
             }
           },
           {
@@ -2368,7 +2371,7 @@
         "tags": [
           "Catalog"
         ],
-        "summary": "Guruh yoki bo'limni olish",
+        "summary": "Guruhni olish",
         "security": [
           {
             "bearerAuth": []
@@ -2396,7 +2399,7 @@
         "tags": [
           "Catalog"
         ],
-        "summary": "Guruh yoki bo'lim nomini yangilash (product_creator yoki org_admin)",
+        "summary": "Guruh nomini yangilash (product_creator yoki org_admin)",
         "security": [
           {
             "bearerAuth": []
@@ -2438,7 +2441,7 @@
         "tags": [
           "Catalog"
         ],
-        "summary": "Bo'sh guruh yoki bo'limni o'chirish (product_creator yoki org_admin)",
+        "summary": "Bo'sh guruhni o'chirish (product_creator yoki org_admin)",
         "security": [
           {
             "bearerAuth": []
@@ -2459,7 +2462,7 @@
         "tags": [
           "Catalog"
         ],
-        "summary": "Bo'limga mahsulot yaratish (product_creator yoki org_admin)",
+        "summary": "Guruhga mahsulot yaratish (product_creator yoki org_admin)",
         "security": [
           {
             "bearerAuth": []
@@ -2537,8 +2540,8 @@
         "tags": [
           "Catalog"
         ],
-        "summary": "Guruh, bo'lim yoki mahsulot bo'yicha qidirish",
-        "description": "Mahsulot nomi, sarlavhasi yoki universalId, bo'lim nomi yoki guruh nomiga mos kelgan mahsulotlarni qaytaradi. Qidiruv harf katta-kichikligiga sezgir emas.",
+        "summary": "Guruh yoki mahsulot bo‘yicha qidirish",
+        "description": "Mahsulot nomi, sarlavhasi, universalId yoki guruh nomiga mos mahsulotlarni qaytaradi. Qidiruv harf katta-kichikligiga sezgir emas.",
         "security": [
           {
             "bearerAuth": []
@@ -3632,13 +3635,6 @@
             }
           },
           {
-            "name": "sectionId",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
             "name": "productId",
             "in": "query",
             "schema": {
@@ -4020,7 +4016,7 @@
           "Customers"
         ],
         "summary": "Mijoz va nasiya savdosini yaratish",
-        "description": "Sotuvchi, yig'uvchi yoki super-admin mijozni hududga va katalogdagi mahsulotga bog'laydi. groupId > sectionId > productId bog'lanishi tekshiriladi. totalPrice mahsulotning minSellingPrice qiymatidan kam bo'lmasligi kerak. Mijoz joylashuvi lat va long bilan saqlanadi. productName mahsulot nomidan olinadi. Boshlang'ich to'lov shu yozuvda atomik saqlanadi. Summalar butun so'mda. New customer calendar is stored as paymentStartMonth=sale_month. Existing customers are not changed. The first due day cannot precede the sale date: if selected day has passed, use end of the sale month.",
+        "description": "Sotuvchi, yig'uvchi yoki super-admin mijozni hududga va katalogdagi mahsulotga bog'laydi. groupId > productId bog'lanishi tekshiriladi. totalPrice mahsulotning minSellingPrice qiymatidan kam bo'lmasligi kerak. Mijoz joylashuvi lat va long bilan saqlanadi. productName mahsulot nomidan olinadi. Boshlang'ich to'lov shu yozuvda atomik saqlanadi. Summalar butun so'mda. New customer calendar is stored as paymentStartMonth=sale_month. Existing customers are not changed. The first due day cannot precede the sale date: if selected day has passed, use end of the sale month.",
         "security": [
           {
             "bearerAuth": []
@@ -4057,7 +4053,7 @@
             "$ref": "#/components/responses/Forbidden"
           },
           "404": {
-            "description": "Hudud, guruh, bo'lim yoki mahsulot topilmadi"
+            "description": "Hudud, guruh yoki mahsulot topilmadi"
           }
         }
       }
@@ -7296,11 +7292,6 @@
           "pattern": "^[a-fA-F0-9]{24}$",
           "nullable": true
         },
-        "sectionId": {
-          "type": "string",
-          "pattern": "^[a-fA-F0-9]{24}$",
-          "nullable": true
-        },
         "totalPrice": {
           "type": "integer",
           "minimum": 0
@@ -8727,14 +8718,212 @@
       "DashboardCollections": { "type": "object", "required": ["scope", "timezone", "allTime", "month", "today"], "properties": { "scope": { "type": "string", "enum": ["all", "me", "filtered"] }, "timezone": { "type": "string", "enum": ["Asia/Tashkent"] }, "allTime": { "$ref": "#/components/schemas/DashboardCollectionPeriod" }, "month": { "allOf": [{ "$ref": "#/components/schemas/DashboardCollectionPeriod" }, { "type": "object", "required": ["month"], "properties": { "month": { "type": "string" } } }] }, "today": { "allOf": [{ "$ref": "#/components/schemas/DashboardCollectionPeriod" }, { "type": "object", "required": ["date"], "properties": { "date": { "type": "string", "format": "date" } } }] } } },
       "DashboardCollectionPayment": { "type": "object", "required": ["paymentId", "customerId", "mijoz_id", "customerName", "phoneNumber", "addPhoneNumber", "type", "amount", "forMonth", "paidAt"], "properties": { "paymentId": { "type": "string" }, "customerId": { "type": "string" }, "mijoz_id": { "type": "integer", "nullable": true }, "customerName": { "type": "string", "nullable": true }, "phoneNumber": { "type": "string", "nullable": true }, "addPhoneNumber": { "type": "string", "nullable": true }, "type": { "type": "string", "enum": ["initial", "installment"] }, "amount": { "type": "integer" }, "forMonth": { "type": "string", "nullable": true }, "paidAt": { "type": "string", "format": "date-time" } } },
       "DashboardCollectionPayments": { "type": "object", "required": ["scope", "timezone", "date", "category", "total", "page", "limit", "payments"], "properties": { "scope": { "type": "string", "enum": ["all", "me", "filtered"] }, "timezone": { "type": "string", "enum": ["Asia/Tashkent"] }, "date": { "type": "string", "format": "date" }, "category": { "type": "string", "enum": ["all", "initial", "installment"] }, "total": { "type": "integer" }, "page": { "type": "integer" }, "limit": { "type": "integer" }, "payments": { "type": "array", "items": { "$ref": "#/components/schemas/DashboardCollectionPayment" } } } },
-      "CreateCategoryRequest": { "type": "object", "required": ["name"], "properties": { "name": { "type": "string", "maxLength": 100, "example": "Texnika" }, "parentId": { "type": "string", "nullable": true, "description": "Texnika IDsi berilsa Telefon kabi bo'lim yaratiladi" } } },
-      "Category": { "type": "object", "required": ["id", "name", "parentId", "createdBy", "createdAt"], "properties": { "id": { "type": "string" }, "name": { "type": "string" }, "parentId": { "type": "string", "nullable": true }, "createdBy": { "type": "string" }, "createdAt": { "type": "string", "format": "date-time" }, "updatedAt": { "type": "string", "format": "date-time", "nullable": true } } },
+      "CreateCategoryRequest": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "example": "Texnika"
+          },
+          "parentId": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              null
+            ],
+            "description": "Berilmaydi yoki null. Faqat asosiy guruh yaratiladi."
+          }
+        }
+      },
+      "Category": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "parentId",
+          "createdBy",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "parentId": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              null
+            ],
+            "description": "Har doim null."
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
       "CategoryResponse": { "type": "object", "properties": { "category": { "$ref": "#/components/schemas/Category" } } },
-      "CreateProductRequest": { "type": "object", "required": ["name", "title", "categoryId", "originalPrice", "minSellingPrice", "warrantyPeriod"], "properties": { "name": { "type": "string", "maxLength": 100, "example": "Samsung A55" }, "title": { "type": "string", "maxLength": 200, "example": "Samsung Galaxy A55 256GB" }, "categoryId": { "type": "string", "description": "Bo'lim IDsi" }, "originalPrice": { "type": "integer", "minimum": 1, "description": "Asl narx, so'mda", "example": 3000000 }, "minSellingPrice": { "type": "integer", "minimum": 1, "description": "Eng past sotilish narxi, so'mda", "example": 2800000 }, "warrantyPeriod": { "$ref": "#/components/schemas/WarrantyPeriodInput" } } },
-      "UpdateProductRequest": { "type": "object", "minProperties": 1, "additionalProperties": false, "properties": { "name": { "type": "string", "maxLength": 100 }, "title": { "type": "string", "maxLength": 200 }, "categoryId": { "type": "string" }, "originalPrice": { "type": "integer", "minimum": 1 }, "minSellingPrice": { "type": "integer", "minimum": 1 }, "warrantyPeriod": { "$ref": "#/components/schemas/WarrantyPeriodInput" } } },
+      "CreateProductRequest": {
+        "type": "object",
+        "required": [
+          "name",
+          "title",
+          "categoryId",
+          "originalPrice",
+          "minSellingPrice",
+          "warrantyPeriod"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "example": "Samsung A55"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "example": "Samsung Galaxy A55 256GB"
+          },
+          "categoryId": {
+            "type": "string",
+            "description": "Mahsulot tegishli bo‘lgan asosiy guruh IDsi."
+          },
+          "originalPrice": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Asl narx, so'mda",
+            "example": 3000000
+          },
+          "minSellingPrice": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Eng past sotilish narxi, so'mda",
+            "example": 2800000
+          },
+          "warrantyPeriod": {
+            "$ref": "#/components/schemas/WarrantyPeriodInput"
+          }
+        }
+      },
+      "UpdateProductRequest": {
+        "type": "object",
+        "minProperties": 1,
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "categoryId": {
+            "type": "string",
+            "description": "Mahsulot tegishli bo‘lgan asosiy guruh IDsi."
+          },
+          "originalPrice": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "minSellingPrice": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "warrantyPeriod": {
+            "$ref": "#/components/schemas/WarrantyPeriodInput"
+          }
+        }
+      },
       "WarrantyPeriodInput": { "description": "Yil.oy formati: 1.6 = 1 yil 6 oy, 1.10 = 1 yil 10 oy. 10 yoki 11 oy uchun matn yuboring, chunki JSON soni oxirgi nolni saqlamaydi. Oy qismi 0 dan 11 gacha, jami muddat musbat bo'lishi kerak.", "oneOf": [{ "type": "string", "pattern": "^(0|[1-9][0-9]*)(\\.[0-9]{1,2})?$", "example": "1.10" }, { "type": "number", "example": 1.6 }] },
       "ProductImage": { "type": "object", "properties": { "id": { "type": "string" }, "publicId": { "type": "string", "format": "uuid" }, "url": { "type": "string", "description": "Bearer token bilan olinadigan fayl URLi; MinIO obyekt nomidan mustaqil" } } },
-      "Product": { "type": "object", "required": ["id", "universalId", "name", "title", "categoryId", "originalPrice", "minSellingPrice", "warrantyPeriod", "images", "createdBy", "createdAt"], "properties": { "id": { "type": "string" }, "universalId": { "type": "string", "pattern": "^UD-[0-9]{9,}$", "example": "UD-261015001", "description": "UD + Toshkent sanasi YYMMDD + kunlik tartib raqami (kamida 3 xonali)" }, "name": { "type": "string" }, "title": { "type": "string" }, "categoryId": { "type": "string" }, "originalPrice": { "type": "integer", "nullable": true, "description": "Eski mahsulotlarda null bo'lishi mumkin" }, "minSellingPrice": { "type": "integer", "nullable": true, "description": "Eski mahsulotlarda null bo'lishi mumkin" }, "warrantyPeriod": { "type": "string", "nullable": true, "description": "Yil.oy ko'rinishida; 1.6 = 1 yil 6 oy. Eski mahsulotlarda null.", "example": "1.6" }, "images": { "type": "array", "maxItems": 10, "items": { "$ref": "#/components/schemas/ProductImage" } }, "createdBy": { "type": "string" }, "createdAt": { "type": "string", "format": "date-time" }, "updatedAt": { "type": "string", "format": "date-time", "nullable": true } } },
+      "Product": {
+        "type": "object",
+        "required": [
+          "id",
+          "universalId",
+          "name",
+          "title",
+          "categoryId",
+          "originalPrice",
+          "minSellingPrice",
+          "warrantyPeriod",
+          "images",
+          "createdBy",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "universalId": {
+            "type": "string",
+            "pattern": "^UD-[0-9]{9,}$",
+            "example": "UD-261015001",
+            "description": "UD + Toshkent sanasi YYMMDD + kunlik tartib raqami (kamida 3 xonali)"
+          },
+          "name": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "categoryId": {
+            "type": "string",
+            "description": "Mahsulot tegishli bo‘lgan asosiy guruh IDsi."
+          },
+          "originalPrice": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Eski mahsulotlarda null bo'lishi mumkin"
+          },
+          "minSellingPrice": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Eski mahsulotlarda null bo'lishi mumkin"
+          },
+          "warrantyPeriod": {
+            "type": "string",
+            "nullable": true,
+            "description": "Yil.oy ko'rinishida; 1.6 = 1 yil 6 oy. Eski mahsulotlarda null.",
+            "example": "1.6"
+          },
+          "images": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "$ref": "#/components/schemas/ProductImage"
+            }
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
       "ProductResponse": { "type": "object", "properties": { "product": { "$ref": "#/components/schemas/Product" } } },
       "Health": {
         "type": "object",
@@ -9073,7 +9262,6 @@
           "name",
           "phoneNumber",
           "groupId",
-          "sectionId",
           "productId",
           "regionId",
           "lat",
@@ -9109,13 +9297,9 @@
             "type": "string",
             "description": "Asosiy guruh IDsi"
           },
-          "sectionId": {
-            "type": "string",
-            "description": "Shu guruhdagi bo'lim IDsi"
-          },
           "productId": {
             "type": "string",
-            "description": "Shu bo'limdagi mahsulot IDsi"
+            "description": "Shu guruhdagi mahsulot IDsi."
           },
           "regionId": {
             "type": "string",
@@ -9442,7 +9626,6 @@
           "assignedTo",
           "productName",
           "groupId",
-          "sectionId",
           "productId",
           "regionId",
           "lat",
@@ -9488,11 +9671,6 @@
             "type": "string"
           },
           "groupId": {
-            "type": "string",
-            "nullable": true,
-            "description": "Eski yozuvlarda null bo'lishi mumkin"
-          },
-          "sectionId": {
             "type": "string",
             "nullable": true,
             "description": "Eski yozuvlarda null bo'lishi mumkin"

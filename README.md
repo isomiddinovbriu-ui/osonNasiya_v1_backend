@@ -14,6 +14,10 @@ Super admin barcha GET endpointlari orqali barcha tashkilotlarning biznes ma'lum
 
 ## Ishga tushirish va eski bazani tozalash
 
+Katalog tuzilmasi: **guruh → mahsulot**. Ichki bo‘lim yaratilmaydi. `/products` yaratish va tahrirlashda `categoryId` asosiy guruh IDsi; nom, sarlavha, narxlar, kafolat va rasmlar saqlanadi. `/product-categories` faqat guruhlarni qaytaradi. Mijoz savdosida `groupId` va `productId` yuboriladi, `sectionId` yuborilmaydi.
+
+Server yangi versiyada ishga tushganda eski mahsulotlarni bo‘limidan asosiy guruhiga avtomatik bog‘laydi. Mahsulot IDlari, narxlar, rasmlar va savdo tarixi saqlanadi. Eski bo‘lim yozuvlari tarix uchun bazada qoladi, API ro‘yxatida ko‘rinmaydi. Migratsiya qayta ishga tushirishda takroriy o‘zgarish qilmaydi; noto‘g‘ri guruh yoki tashkilot bog‘lanishi aniqlansa server xatolik bilan to‘xtaydi. Frontend ham bo‘lim tanlashni olib tashlab, mahsulot uchun guruh IDsi yuborishi kerak.
+
 `.env` uchun `.env.example` dagi MongoDB, JWT, MinIO va super admin sozlamalari kerak.
 
 ```bash

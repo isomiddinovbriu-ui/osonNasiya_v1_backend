@@ -105,7 +105,7 @@ async function seedCatalog(db) {
   const creator = await users.findOne({ login: 'test12', role: 'product_creator' });
   if (!creator) throw new Error('test12 loginli product_creator topilmadi. Avval shu foydalanuvchini yarating.');
 
-  const counts = { groups: 0, sections: 0, products: 0 };
+  const counts = { groups: 0, products: 0 };
   async function category(name, parentId) {
     const nameKey = name.toLocaleLowerCase('uz');
     const filter = { parentId, nameKey };
@@ -125,15 +125,13 @@ async function seedCatalog(db) {
   for (const [groupName, sections] of catalog) {
     const groupId = await category(groupName, null);
     counts.groups++;
-    for (const [sectionName, basePrice, names] of sections) {
-      const sectionId = await category(sectionName, groupId);
-      counts.sections++;
+    for (const [, basePrice, names] of sections) {
       for (const [index, name] of names.split('|').entries()) {
         const originalPrice = Math.round(basePrice * (1 + index * 0.12) / 1000) * 1000;
         await products.updateOne(
-          { categoryId: sectionId, name, createdBy: creator._id },
+          { categoryId: groupId, name, createdBy: creator._id },
           { $setOnInsert: {
-            categoryId: sectionId, name, title: name, originalPrice,
+            categoryId: groupId, name, title: name, originalPrice,
             minSellingPrice: Math.round(originalPrice * 0.9 / 1000) * 1000,
             images: [], createdBy: creator._id, createdAt: new Date(),
           } },
@@ -155,7 +153,7 @@ async function main() {
   try {
     await client.connect();
     const counts = await seedCatalog(client.db());
-    console.log(`Katalog tayyor: ${counts.groups} guruh, ${counts.sections} bo‘lim, ${counts.products} mahsulot.`);
+    console.log(`Katalog tayyor: ${counts.groups} guruh, ${counts.products} mahsulot.`);
   } finally {
     await client.close();
   }

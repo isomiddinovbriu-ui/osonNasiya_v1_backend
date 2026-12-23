@@ -74,14 +74,9 @@ function registerCatalogRoutes(app, { authenticate, productCategories: categorie
 
   app.post('/product-categories', authenticate, editor, async (req, res) => {
     const { name, parentId = null } = req.body || {};
-    if (!validName(name) || (parentId !== null && !ObjectId.isValid(parentId))) return res.status(400).json({ message: 'Kategoriya nomi yoki parentId noto‘g‘ri.' });
+    if (!validName(name) || parentId !== null) return res.status(400).json({ message: 'Guruh nomini kiriting. Ichki bo‘limlar yaratilmaydi.' });
     try {
-      if (parentId) {
-        const parent = await categories.findOne({ _id: new ObjectId(parentId) });
-        if (!parent) return res.status(404).json({ message: 'Asosiy guruh topilmadi.' });
-        if (parent.parentId) return res.status(400).json({ message: 'Faqat ikki darajali guruhlar mumkin.' });
-      }
-      const document = { name: name.trim(), nameKey: key(name.trim()), parentId: parentId ? new ObjectId(parentId) : null,
+      const document = { name: name.trim(), nameKey: key(name.trim()), parentId: null,
         createdBy: res.locals.currentUser._id, createdAt: new Date(now()) };
       const result = await categories.insertOne(document);
       return res.status(201).json({ category: publicCategory({ ...document, _id: result.insertedId }) });
@@ -90,12 +85,12 @@ function registerCatalogRoutes(app, { authenticate, productCategories: categorie
 
   app.get('/product-categories', authenticate, async (req, res) => {
     const parentId = req.query.parentId;
-    if (parentId !== undefined && parentId !== 'null' && !ObjectId.isValid(parentId)) return res.status(400).json({ message: 'parentId noto‘g‘ri.' });
+    if (parentId !== undefined && parentId !== 'null') return res.status(400).json({ message: 'Ichki bo‘limlar mavjud emas. Guruhlarni parentId siz oling.' });
     const search = req.query.search;
     if (search !== undefined && (typeof search !== 'string' || !search.trim() || search.trim().length > 100)) {
       return res.status(400).json({ message: 'Qidiruv so‘zini kiriting (100 belgigacha).' });
     }
-    const filter = parentId === undefined ? {} : { parentId: parentId === 'null' ? null : new ObjectId(parentId) };
+    const filter = { parentId: null };
     if (search !== undefined) filter.name = searchPattern(search.trim());
     try {
       const items = await categories.find(filter).sort({ createdAt: -1, _id: -1 }).toArray();
@@ -106,7 +101,7 @@ function registerCatalogRoutes(app, { authenticate, productCategories: categorie
   app.get('/product-categories/:id', authenticate, async (req, res) => {
     if (!ObjectId.isValid(req.params.id)) return res.status(400).json({ message: 'Kategoriya ID noto‘g‘ri.' });
     try {
-      const category = await categories.findOne({ _id: new ObjectId(req.params.id) });
+      const category = await categories.findOne({ _id: new ObjectId(req.params.id), parentId: null });
       return category ? res.json({ category: publicCategory(category) }) : res.status(404).json({ message: 'Kategoriya topilmadi.' });
     } catch (error) { return fail(res, error, 'Kategoriyani olishda xatolik:'); }
   });
@@ -115,7 +110,7 @@ function registerCatalogRoutes(app, { authenticate, productCategories: categorie
     if (!ObjectId.isValid(req.params.id) || !req.body || Object.keys(req.body).length !== 1 || !validName(req.body.name)) return res.status(400).json({ message: 'Kategoriya ID va nomini kiriting.' });
     try {
       const name = req.body.name.trim();
-      const updated = await categories.findOneAndUpdate({ _id: new ObjectId(req.params.id) },
+      const updated = await categories.findOneAndUpdate({ _id: new ObjectId(req.params.id), parentId: null },
         { $set: { name, nameKey: key(name), updatedAt: new Date(now()) } }, { returnDocument: 'after' });
       return updated ? res.json({ category: publicCategory(updated) }) : res.status(404).json({ message: 'Kategoriya topilmadi.' });
     } catch (error) { return fail(res, error, 'Kategoriyani yangilashda xatolik:'); }
@@ -125,18 +120,18 @@ function registerCatalogRoutes(app, { authenticate, productCategories: categorie
     if (!ObjectId.isValid(req.params.id)) return res.status(400).json({ message: 'Kategoriya ID noto‘g‘ri.' });
     try {
       const id = new ObjectId(req.params.id);
-      if (!await categories.findOne({ _id: id })) return res.status(404).json({ message: 'Kategoriya topilmadi.' });
-      if (await categories.countDocuments({ parentId: id }, { limit: 1 }) || await products.countDocuments({ categoryId: id }, { limit: 1 })) {
-        return res.status(409).json({ message: 'Kategoriyada bo‘lim yoki mahsulot mavjud.' });
+      if (!await categories.findOne({ _id: id, parentId: null })) return res.status(404).json({ message: 'Kategoriya topilmadi.' });
+      if (await products.countDocuments({ categoryId: id }, { limit: 1 }) || await customers.countDocuments({ groupId: id }, { limit: 1 })) {
+        return res.status(409).json({ message: 'Guruhga mahsulot yoki savdo biriktirilgan.' });
       }
       await categories.deleteOne({ _id: id });
       return res.sendStatus(204);
     } catch (error) { return fail(res, error, 'Kategoriyani o‘chirishda xatolik:'); }
   });
 
-  async function validLeaf(categoryId) {
+  async function validGroup(categoryId) {
     const category = await categories.findOne({ _id: new ObjectId(categoryId) });
-    return category && category.parentId ? category : null;
+    return category && !category.parentId ? category : null;
   }
 
   app.post('/products', authenticate, editor, async (req, res) => {
@@ -145,11 +140,11 @@ function registerCatalogRoutes(app, { authenticate, productCategories: categorie
     if (!validName(name) || typeof title !== 'string' || !title.trim() || title.length > 200 ||
         !ObjectId.isValid(categoryId) || !Number.isSafeInteger(originalPrice) || originalPrice <= 0 ||
         !Number.isSafeInteger(minSellingPrice) || minSellingPrice <= 0 || warrantyMonths === null) {
-      return res.status(400).json({ message: 'Mahsulot nomi, sarlavhasi, bo‘limi, narxlari va kafolat muddatini to‘g‘ri kiriting.' });
+      return res.status(400).json({ message: 'Mahsulot nomi, sarlavhasi, guruhi, narxlari va kafolat muddatini to‘g‘ri kiriting.' });
     }
     try {
-      const category = await validLeaf(categoryId);
-      if (!category) return res.status(404).json({ message: 'Mahsulot bo‘limi topilmadi.' });
+      const category = await validGroup(categoryId);
+      if (!category) return res.status(404).json({ message: 'Mahsulot guruhi topilmadi.' });
       const document = { _id: new ObjectId(), name: name.trim(), title: title.trim(), categoryId: category._id,
         originalPrice, minSellingPrice, warrantyMonths, images: [],
         createdByName: res.locals.currentUser.name ?? res.locals.currentUser.login ?? null,
@@ -194,12 +189,10 @@ function registerCatalogRoutes(app, { authenticate, productCategories: categorie
     }
     try {
       const pattern = searchPattern(search.trim());
-      const matchingCategories = await categories.find({ name: pattern }).toArray();
-      const groupIds = matchingCategories.filter((item) => !item.parentId).map((item) => item._id);
-      const sections = groupIds.length ? await categories.find({ parentId: { $in: groupIds } }).toArray() : [];
-      const sectionIds = [...matchingCategories.filter((item) => item.parentId), ...sections].map((item) => item._id);
+      const matchingCategories = await categories.find({ name: pattern, parentId: null }).toArray();
+      const groupIds = matchingCategories.map((item) => item._id);
       const items = await products.find({ $or: [
-        { name: pattern }, { title: pattern }, { universalId: pattern }, { categoryId: { $in: sectionIds } },
+        { name: pattern }, { title: pattern }, { universalId: pattern }, { categoryId: { $in: groupIds } },
       ] }).sort({ createdAt: -1 }).toArray();
       return res.json({ products: items.map(publicProduct) });
     } catch (error) { return fail(res, error, 'Mahsulotlarni qidirishda xatolik:'); }
@@ -243,12 +236,12 @@ function registerCatalogRoutes(app, { authenticate, productCategories: categorie
       changes.warrantyMonths = warrantyMonths;
     }
     if ('categoryId' in req.body) {
-      if (!ObjectId.isValid(req.body.categoryId)) return res.status(400).json({ message: 'Bo‘lim ID noto‘g‘ri.' });
+      if (!ObjectId.isValid(req.body.categoryId)) return res.status(400).json({ message: 'Guruh ID noto‘g‘ri.' });
       try {
-        const category = await validLeaf(req.body.categoryId);
-        if (!category) return res.status(404).json({ message: 'Mahsulot bo‘limi topilmadi.' });
+        const category = await validGroup(req.body.categoryId);
+        if (!category) return res.status(404).json({ message: 'Mahsulot guruhi topilmadi.' });
         changes.categoryId = category._id;
-      } catch (error) { return fail(res, error, 'Bo‘limni olishda xatolik:'); }
+      } catch (error) { return fail(res, error, 'Guruhni olishda xatolik:'); }
     }
     try {
       changes.updatedAt = new Date(now());

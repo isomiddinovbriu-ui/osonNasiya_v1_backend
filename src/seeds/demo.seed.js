@@ -57,8 +57,8 @@ function makePayment(customer, actor, type, amount, paidAt, forMonth, method) {
 
 function makeCustomer(index, base, regions, products, sections, staff) {
   const product = pick(products);
-  const section = sections.get(product.categoryId.toString());
-  if (!section?.parentId) throw new Error('Mahsulot bo‘limi topilmadi.');
+  const group = sections.get(product.categoryId.toString());
+  if (!group || group.parentId) throw new Error('Mahsulot guruhi topilmadi.');
   const createdAt = localMonthOffset(base, -randomInt(1, 9));
   const totalPrice = Math.round((product.originalPrice ?? 1000000) * (1 + randomInt(0, 21) / 100) / 1000) * 1000;
   const downPayment = Math.round(totalPrice * 0.2 / 1000) * 1000;
@@ -69,7 +69,7 @@ function makeCustomer(index, base, regions, products, sections, staff) {
     name: `${pick(firstNames)} ${pick(lastNames)}`,
     phoneNumber: `+998 00 000 ${String(index).padStart(4, '0')}`,
     addPhoneNumber: null, productName: product.name,
-    groupId: section.parentId, sectionId: section._id, productId: product._id, regionId: region._id,
+    groupId: group._id, productId: product._id, regionId: region._id,
     lat: 41.2 + randomInt(0, 1200) / 10000, long: 69.1 + randomInt(0, 1200) / 10000,
     totalPrice, downPayment, termMonths: pick([6, 12, 18]),
     totalPaid: downPayment, remainingBalance: totalPrice - downPayment,
