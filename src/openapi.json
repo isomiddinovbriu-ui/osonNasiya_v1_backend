@@ -377,6 +377,41 @@
         }
       }
     },
+    "/reports/my-sales/list": {
+      "get": {
+        "tags": ["Reports"],
+        "summary": "Sotuvchi yaratgan savdolar mijozlari qisqa ro‘yxati",
+        "description": "Faqat active sotuvchi rolida. search mijoz ismi yoki savdo paytida saqlangan mahsulot nomini qidiradi; name faqat mijoz ismini qidiradi. productId aniq mahsulotni tanlaydi. date bitta kun, from/to esa ochiq yoki yopiq sana oralig‘i (Asia/Tashkent). Filtrsiz barcha davrdagi o‘z savdolari qaytadi. meta.total sahifalashdan oldingi mos savdolar soni. downPayment yangi savdolarda yaratilgan paytdagi qiymat, eski savdolarda joriy saqlangan qiymat.",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "search", "in": "query", "schema": { "type": "string", "maxLength": 100 } },
+          { "name": "name", "in": "query", "schema": { "type": "string", "maxLength": 100 } },
+          { "name": "productId", "in": "query", "schema": { "type": "string", "pattern": "^[a-fA-F0-9]{24}$" } },
+          { "name": "date", "in": "query", "schema": { "type": "string", "format": "date" } },
+          { "name": "from", "in": "query", "schema": { "type": "string", "format": "date" } },
+          { "name": "to", "in": "query", "schema": { "type": "string", "format": "date" } },
+          { "name": "page", "in": "query", "schema": { "type": "integer", "minimum": 1, "default": 1 } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 } }
+        ],
+        "responses": {
+          "200": { "description": "Savdolar ro‘yxati", "content": { "application/json": { "schema": {
+            "type": "object", "properties": {
+              "sales": { "type": "array", "items": { "type": "object", "properties": {
+                "customerId": { "type": "string" }, "customerName": { "type": "string" },
+                "productName": { "type": "string", "nullable": true }, "groupId": { "type": "string", "nullable": true },
+                "totalPrice": { "type": "integer" }, "downPayment": { "type": "integer" },
+                "saleDate": { "type": "string", "format": "date" }
+              } } },
+              "meta": { "type": "object", "properties": {
+                "total": { "type": "integer" }, "page": { "type": "integer" }, "limit": { "type": "integer" }
+              } }
+            }
+          } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
     "/reports/my-sales": {
       "get": {
         "tags": [

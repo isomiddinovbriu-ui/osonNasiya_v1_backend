@@ -3,6 +3,52 @@ const { hasRole } = require('../../constants/roles');
 const { localDate, validDate } = require('./reports.service');
 
 function registerSellerSalesRoutes(app, { authenticate, customers, logger, now }) {
+  app.get('/reports/my-sales/list', authenticate, async (req, res) => {
+    const actor = res.locals.currentUser;
+    if (!hasRole(actor, 'sotuvchi')) return res.status(403).json({ message: 'Bu ro‘yxat sotuvchi uchun.' });
+    const { search, name, productId, date, from, to, page = '1', limit = '20' } = req.query;
+    if (Object.keys(req.query).some((field) => !['search', 'name', 'productId', 'date', 'from', 'to', 'page', 'limit'].includes(field)) ||
+        Object.values(req.query).some((value) => typeof value !== 'string') ||
+        [date, from, to].some((value) => value !== undefined && !validDate(value)) ||
+        date !== undefined && (from !== undefined || to !== undefined) || from && to && from > to ||
+        productId !== undefined && !/^[a-f\d]{24}$/i.test(productId) ||
+        [search, name].some((value) => value !== undefined && (!value.trim() || value.trim().length > 100)) ||
+        !/^[1-9]\d*$/.test(page) || !/^[1-9]\d*$/.test(limit) ||
+        !Number.isSafeInteger(Number(page)) || !Number.isSafeInteger(Number(limit)) || Number(limit) > 100 ||
+        !Number.isSafeInteger((Number(page) - 1) * Number(limit))) {
+      return res.status(400).json({ message: 'Savdolar ro‘yxati filtrlari noto‘g‘ri.' });
+    }
+    const filter = { createdBy: actor._id, ...(productId && { productId: new ObjectId(productId) }) };
+    const start = date ?? from, end = date ?? to;
+    if (start || end) filter.createdAt = {
+      ...(start && { $gte: new Date(`${start}T00:00:00+05:00`) }),
+      ...(end && { $lt: new Date(new Date(`${end}T00:00:00+05:00`).getTime() + 86400000) }),
+    };
+    const pattern = (value) => new RegExp(value.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    if (name) filter.name = pattern(name);
+    if (search) filter.$or = [{ name: pattern(search) }, { productName: pattern(search) }];
+    try {
+      const [data] = await customers.aggregate([
+        { $match: filter },
+        { $facet: {
+          count: [{ $count: 'total' }],
+          sales: [{ $sort: { createdAt: -1, _id: -1 } }, { $skip: (Number(page) - 1) * Number(limit) },
+            { $limit: Number(limit) }, { $project: { _id: 1, name: 1, productName: 1, groupId: 1,
+              totalPrice: 1, downPayment: 1, saleDownPayment: 1, createdAt: 1 } }],
+        } },
+      ]).toArray();
+      res.set('Cache-Control', 'no-store');
+      return res.json({ sales: (data?.sales ?? []).map((row) => ({
+        customerId: String(row._id), customerName: row.name, productName: row.productName ?? null,
+        groupId: row.groupId?.toString() ?? null, totalPrice: row.totalPrice,
+        downPayment: row.saleDownPayment ?? row.downPayment ?? 0, saleDate: localDate(row.createdAt),
+      })), meta: { total: data?.count[0]?.total ?? 0, page: Number(page), limit: Number(limit) } });
+    } catch (error) {
+      logger.error('Sotuvchi savdolar ro‘yxatida xatolik:', error);
+      return res.status(500).json({ message: 'Serverda xatolik yuz berdi.' });
+    }
+  });
+
   app.get('/reports/my-sales', authenticate, async (req, res) => {
     const actor = res.locals.currentUser;
     if (!hasRole(actor, 'sotuvchi')) return res.status(403).json({ message: 'Bu hisobot sotuvchi uchun.' });
