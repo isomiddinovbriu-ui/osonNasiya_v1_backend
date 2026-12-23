@@ -3518,7 +3518,7 @@
           "Regions"
         ],
         "summary": "Hudud yaratish",
-        "description": "Faqat org_admin va sotuvchi yaratishi mumkin.",
+        "description": "org_admin, sotuvchi va mahsulot yaratuvchi yaratishi mumkin.",
         "security": [
           {
             "bearerAuth": []

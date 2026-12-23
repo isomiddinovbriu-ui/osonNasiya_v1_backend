@@ -15,7 +15,7 @@ function registerRegionRoutes(app, { regions, customers, dailyPlans, assignments
     if (regionNotifications) await notifyRegionAction({ audit, regionNotifications, users });
   }
   app.post('/regions', authenticate, async (req, res) => {
-    if (!hasAnyRole(res.locals.currentUser, ['org_admin', 'sotuvchi'])) {
+    if (!hasAnyRole(res.locals.currentUser, ['org_admin', 'sotuvchi', 'product_creator'])) {
       return res.status(403).json({ message: 'Bu amal uchun ruxsat yo‘q.' });
     }
 
