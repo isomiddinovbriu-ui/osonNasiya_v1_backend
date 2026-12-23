@@ -34,7 +34,7 @@ function registerSellerSalesRoutes(app, { authenticate, customers, users, logger
         const rows = await customers.aggregate([
           { $match: { createdBy: { $in: ids }, createdAt: range } },
           { $group: { _id: '$createdBy', count: { $sum: 1 }, soldAmount: { $sum: '$totalPrice' },
-            downPaymentAmount: { $sum: { $ifNull: ['$saleDownPayment', '$downPayment'] } } } },
+            downPaymentAmount: { $sum: '$downPayment' } } },
         ]).toArray();
         return new Map(rows.map((row) => [String(row._id), row]));
       }
@@ -97,7 +97,7 @@ function registerSellerSalesRoutes(app, { authenticate, customers, users, logger
           count: [{ $count: 'total' }],
           sales: [{ $sort: { createdAt: -1, _id: -1 } }, { $skip: (Number(page) - 1) * Number(limit) },
             { $limit: Number(limit) }, { $project: { _id: 1, mijoz_id: 1, name: 1, productName: 1, groupId: 1,
-              totalPrice: 1, downPayment: 1, saleDownPayment: 1, createdAt: 1 } }],
+              totalPrice: 1, downPayment: 1, createdAt: 1 } }],
         } },
       ]).toArray();
       res.set('Cache-Control', 'no-store');
@@ -105,7 +105,7 @@ function registerSellerSalesRoutes(app, { authenticate, customers, users, logger
         customerId: String(row._id), mijoz_id: row.mijoz_id ?? null,
         customerName: row.name, productName: row.productName ?? null,
         groupId: row.groupId?.toString() ?? null, totalPrice: row.totalPrice,
-        downPayment: row.saleDownPayment ?? row.downPayment ?? 0, saleDate: localDate(row.createdAt),
+        downPayment: row.downPayment ?? 0, saleDate: localDate(row.createdAt),
       })), meta: { total: data?.count[0]?.total ?? 0, page: Number(page), limit: Number(limit) } });
     } catch (error) {
       logger.error('Sotuvchi savdolar ro‘yxatida xatolik:', error);
@@ -149,19 +149,19 @@ function registerSellerSalesRoutes(app, { authenticate, customers, users, logger
         { $match: filter },
         { $facet: {
           summary: [{ $group: { _id: null, salesCount: { $sum: 1 }, soldAmount: { $sum: '$totalPrice' },
-            downPaymentAmount: { $sum: { $ifNull: ['$saleDownPayment', '$downPayment'] } } } }],
+            downPaymentAmount: { $sum: '$downPayment' } } }],
           sales: [{ $sort: { createdAt: -1, _id: -1 } }, { $skip: (Number(page) - 1) * Number(limit) }, { $limit: Number(limit) },
             { $lookup: { from: 'regions', localField: 'regionId', foreignField: '_id', as: 'region' } },
             { $lookup: { from: 'products', localField: 'productId', foreignField: '_id', as: 'product' } },
             { $project: { _id: 1, mijoz_id: 1, name: 1, phoneNumber: 1, addPhoneNumber: 1, address: 1,
               regionId: 1, 'region.name': 1, productId: 1, productName: 1, 'product.universalId': 1,
-              groupId: 1, totalPrice: 1, downPayment: 1, saleDownPayment: 1,
+              groupId: 1, totalPrice: 1, downPayment: 1,
               description: 1, createdAt: 1, createdBy: 1 } }],
         } },
       ]).toArray(), customers.aggregate([
         { $match: { createdBy: actor._id, createdAt: { $gte: todayStart, $lt: todayEnd } } },
         { $group: { _id: null, count: { $sum: 1 }, soldAmount: { $sum: '$totalPrice' },
-          downPaymentAmount: { $sum: { $ifNull: ['$saleDownPayment', '$downPayment'] } } } },
+          downPaymentAmount: { $sum: '$downPayment' } } },
       ]).toArray()]);
       const data = result[0];
       const { _id, ...summary } = data?.summary[0] ?? { salesCount: 0, soldAmount: 0, downPaymentAmount: 0 };
@@ -183,7 +183,7 @@ function registerSellerSalesRoutes(app, { authenticate, customers, users, logger
             regionId: row.regionId?.toString() ?? null, regionName: row.region[0]?.name ?? null,
             productId: row.productId?.toString() ?? null, productName: row.productName ?? null,
             productUniversalId: row.product[0]?.universalId ?? null, groupId: row.groupId?.toString() ?? null,
-            totalPrice: row.totalPrice, downPayment: row.saleDownPayment ?? row.downPayment ?? 0,
+            totalPrice: row.totalPrice, downPayment: row.downPayment ?? 0,
             description: row.description ?? '',
             createdBy: String(row.createdBy), createdAt: row.createdAt, saleDate };
         }) });
