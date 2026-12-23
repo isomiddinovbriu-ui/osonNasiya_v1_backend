@@ -323,7 +323,7 @@
           "Payments"
         ],
         "summary": "Mijozning oylar kesimidagi tolov jadvali",
-        "description": "Read-only month capacities, due dates and remaining amounts. paymentId optionally releases only this receipt for editing. Must be an active installment receipt belonging to this customer and employee, or org admin. Staff in seller/collector mode can read customer schedules; another work mode may only preview their own existing payment. All data is tenant scoped; super admin read supported. Initial receipts are separate down payments and never allocated to installment months.",
+        "description": "Read-only month capacities, due dates and remaining amounts. paymentId optionally releases only this receipt for editing. Must be an active installment receipt belonging to this customer and employee, or org admin. Staff in seller/collector mode can read customer schedules; another work mode may only preview their own existing payment. All data is tenant scoped; super admin read supported. Initial receipts are separate down payments and never allocated to installment months. months and due dates follow paymentStartMonth; new customers include sale month with month-end grace, old next-month schedules remain as before.",
         "security": [
           {
             "bearerAuth": []
@@ -4020,7 +4020,7 @@
           "Customers"
         ],
         "summary": "Mijoz va nasiya savdosini yaratish",
-        "description": "Sotuvchi, yig'uvchi yoki super-admin mijozni hududga va katalogdagi mahsulotga bog'laydi. groupId > sectionId > productId bog'lanishi tekshiriladi. totalPrice mahsulotning minSellingPrice qiymatidan kam bo'lmasligi kerak. Mijoz joylashuvi lat va long bilan saqlanadi. productName mahsulot nomidan olinadi. Boshlang'ich to'lov shu yozuvda atomik saqlanadi. Summalar butun so'mda.",
+        "description": "Sotuvchi, yig'uvchi yoki super-admin mijozni hududga va katalogdagi mahsulotga bog'laydi. groupId > sectionId > productId bog'lanishi tekshiriladi. totalPrice mahsulotning minSellingPrice qiymatidan kam bo'lmasligi kerak. Mijoz joylashuvi lat va long bilan saqlanadi. productName mahsulot nomidan olinadi. Boshlang'ich to'lov shu yozuvda atomik saqlanadi. Summalar butun so'mda. New customer calendar is stored as paymentStartMonth=sale_month. Existing customers are not changed. The first due day cannot precede the sale date: if selected day has passed, use end of the sale month.",
         "security": [
           {
             "bearerAuth": []
@@ -6058,7 +6058,7 @@
           "Dashboard"
         ],
         "summary": "Sotuvchi yaratgan savdolar statistikasi",
-        "description": "Savdo egasi boyicha statistika. Oylik muddat paymentDay asosida, savdodan keyingi oyda boshlanadi. Pul paidAt sanasida tushum; allocations esa xodim tanlagan oylarni saqlaydi. month.paidAmount shu oyda qabul qilingan pulning shu oy ulushiga tegishli qismi. otherMonthPaidAmount boshqa oylar ulushiga tegishli qismi. Bir tolov ikkala maydonga ham qisman kirishi mumkin. Jarima va avtomatik muddat uzaytirish yoq.",
+        "description": "Savdo egasi boyicha statistika. Oylik muddat paymentStartMonth boyicha: yangi mijozda savdo oyidan, eski mijozda keyingi oydan boshlanadi. Pul paidAt sanasida tushum; allocations esa xodim tanlagan oylarni saqlaydi. month.paidAmount shu oyda qabul qilingan pulning shu oy ulushiga tegishli qismi. otherMonthPaidAmount boshqa oylar ulushiga tegishli qismi. Bir tolov ikkala maydonga ham qisman kirishi mumkin. Jarima va avtomatik muddat uzaytirish yoq.",
         "security": [
           {
             "bearerAuth": []
@@ -6586,7 +6586,7 @@
           "Reports"
         ],
         "summary": "Joriy va kechikkan qarz",
-        "description": "Joriy remainingBalance va muddati kelgan tolanmagan ulushlar. Birinchi muddat savdodan keyingi oydagi paymentDay, qisqa oylarda oxirgi kun. Qoldiqlar saqlangan oy taqsimotidan hisoblanadi. Eski malumotda paymentDay bolmasa savdo kuni ishlatiladi. Penya yoq. Faqat org_admin va super_admin.",
+        "description": "Joriy remainingBalance va muddati kelgan tolanmagan ulushlar. Yangi mijozda birinchi muddat savdo oyidagi paymentDay; kun otib ketgan bolsa oy oxiri. Eski mijozda keyingi oy. Qisqa oylarda oxirgi kun. Qoldiqlar saqlangan oy taqsimotidan hisoblanadi. Eski malumotda paymentDay bolmasa savdo kuni ishlatiladi. Penya yoq. Faqat org_admin va super_admin.",
         "security": [
           {
             "bearerAuth": []
@@ -7231,6 +7231,15 @@
               }
             }
           }
+        },
+        "paymentStartMonth": {
+          "type": "string",
+          "enum": [
+            "sale_month",
+            "next_month"
+          ],
+          "readOnly": true,
+          "description": "Server-selected contract calendar. New customers: sale_month. Existing customers without stored marker keep next_month; they are never migrated automatically."
         }
       }
     },
@@ -7346,6 +7355,15 @@
         "saleDate": {
           "type": "string",
           "format": "date"
+        },
+        "paymentStartMonth": {
+          "type": "string",
+          "enum": [
+            "sale_month",
+            "next_month"
+          ],
+          "readOnly": true,
+          "description": "Server-selected contract calendar. New customers: sale_month. Existing customers without stored marker keep next_month; they are never migrated automatically."
         }
       }
     },
@@ -9161,14 +9179,15 @@
             "minimum": 1,
             "maximum": 31,
             "example": 25,
-            "description": "Har oyning tolov kuni; birinchi tolov savdodan keyingi oyda. Qisqa oylarda oxirgi kun olinadi."
+            "description": "Har oyning tolov kuni (1-31). Yangi mijozda birinchi oy savdo oyidir. Shu oyning tanlangan kuni sotuvdan oldin otgan bolsa birinchi muddat oy oxiriga suriladi. Keyingi oylar paymentDay boyicha. Eski mijozlar keyingi oydan boshlanadigan jadvalini saqlaydi."
           },
           "assignmentId": {
             "type": "string",
             "pattern": "^[a-fA-F0-9]{24}$",
             "description": "Ixtiyoriy boshliq rejasi. Bir nechta boshlangan mos reja bolsa tanlash majburiy. Yopilgan rejadan oddiy tolov va alohida tarix yoziladi."
           }
-        }
+        },
+        "description": " New contracts start in sale month. 9 months sold in December run December-August. If paymentDay already passed when sold, first deadline is end of sale month. E.g. sold Dec 28 with paymentDay 24: Dec 31 then Jan 24. paymentStartMonth is server assigned; do not send it."
       },
       "Payment": {
         "type": "object",
@@ -9541,15 +9560,17 @@
             "minimum": 1,
             "maximum": 31,
             "example": 25,
-            "description": "Har oyning tolov kuni; birinchi tolov savdodan keyingi oyda. Qisqa oylarda oxirgi kun olinadi."
+            "description": "Har oyning tolov kuni (1-31). Yangi mijozda birinchi oy savdo oyidir. Shu oyning tanlangan kuni sotuvdan oldin otgan bolsa birinchi muddat oy oxiriga suriladi. Keyingi oylar paymentDay boyicha. Eski mijozlar keyingi oydan boshlanadigan jadvalini saqlaydi."
           },
           "firstPaymentDate": {
             "type": "string",
-            "format": "date"
+            "format": "date",
+            "description": "First due date under stored contract calendar; new sale-month contracts use month-end grace if selected day already passed."
           },
           "contractEndDate": {
             "type": "string",
-            "format": "date"
+            "format": "date",
+            "description": "Last due date; new sale-month contracts end termMonths-1 calendar months after sale month. Existing next-month contracts remain unchanged."
           },
           "dueAmount": {
             "type": "integer",
@@ -9565,6 +9586,15 @@
           },
           "isContractOverdue": {
             "type": "boolean"
+          },
+          "paymentStartMonth": {
+            "type": "string",
+            "enum": [
+              "sale_month",
+              "next_month"
+            ],
+            "readOnly": true,
+            "description": "Server-selected contract calendar. New customers: sale_month. Existing customers without stored marker keep next_month; they are never migrated automatically."
           }
         }
       },

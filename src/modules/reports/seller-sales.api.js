@@ -45,7 +45,7 @@ function registerSellerSalesRoutes(app, { authenticate, customers, logger, now }
             { $project: { _id: 1, mijoz_id: 1, name: 1, phoneNumber: 1, addPhoneNumber: 1, address: 1,
               regionId: 1, 'region.name': 1, productId: 1, productName: 1, 'product.universalId': 1,
               groupId: 1, sectionId: 1, totalPrice: 1, downPayment: 1, totalPaid: 1, remainingBalance: 1,
-              termMonths: 1, paymentDay: 1, description: 1, createdAt: 1, createdBy: 1 } }],
+              termMonths: 1, paymentDay: 1, paymentStartMonth: 1, description: 1, createdAt: 1, createdBy: 1 } }],
         } },
       ]).toArray();
       const { _id, ...summary } = data?.summary[0] ?? { salesCount: 0, soldAmount: 0, downPaymentAmount: 0,
@@ -64,9 +64,10 @@ function registerSellerSalesRoutes(app, { authenticate, customers, logger, now }
             productUniversalId: row.product[0]?.universalId ?? null, groupId: row.groupId?.toString() ?? null,
             sectionId: row.sectionId?.toString() ?? null, totalPrice: row.totalPrice, downPayment: row.downPayment,
             totalPaid: row.totalPaid, remainingBalance: row.remainingBalance, termMonths: row.termMonths,
+            paymentStartMonth: row.paymentStartMonth === 'sale_month' ? 'sale_month' : 'next_month',
             paymentDay: row.paymentDay ?? Number(saleDate.slice(8)),
-            firstPaymentDate: installmentDueDate(saleDate, 1, row.paymentDay),
-            contractEndDate: installmentDueDate(saleDate, row.termMonths, row.paymentDay),
+            firstPaymentDate: installmentDueDate(saleDate, 1, row.paymentDay, row.paymentStartMonth),
+            contractEndDate: installmentDueDate(saleDate, row.termMonths, row.paymentDay, row.paymentStartMonth),
             paymentStatus: row.remainingBalance === 0 ? 'paid' : 'debt', description: row.description ?? '',
             createdBy: String(row.createdBy), createdAt: row.createdAt, saleDate };
         }) });

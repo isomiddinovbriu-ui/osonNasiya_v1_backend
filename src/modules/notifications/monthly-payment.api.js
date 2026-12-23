@@ -1,6 +1,6 @@
 const { isAdmin, hasAnyRole } = require('../../constants/roles');
 const { ObjectId } = require('mongodb');
-const { localDate, monthlyExpected, installmentDueDate } = require('../reports/reports.service');
+const { localDate, monthlyExpected, installmentDueDate, installmentNumber } = require('../reports/reports.service');
 const { allocatePayments } = require('../payments/payment-allocations');
 
 const STATUSES = new Set(['due', 'partial', 'paid', 'all']);
@@ -12,15 +12,13 @@ function monthlyNotification(customer, month, payments) {
   const paidAmount = expected.amount - remaining;
   const status = remaining === 0 ? 'paid' : paidAmount === 0 ? 'due' : 'partial';
   const created = localDate(customer.createdAt);
-  const [year, number] = month.split('-').map(Number);
-  const [createdYear, createdMonth] = created.split('-').map(Number);
-  const installment = (year - createdYear) * 12 + number - createdMonth;
+  const installment = installmentNumber(customer, month);
   return {
     id: `${month}:${customer.mijoz_id}`, type: 'monthly_payment', month,
     mijoz_id: customer.mijoz_id, customerName: customer.name,
     phoneNumber: customer.phoneNumber ?? null, regionId: customer.regionId?.toString() ?? null,
     assignedTo: customer.assignedTo?.toString() ?? null,
-    dueDate: installmentDueDate(created, installment, customer.paymentDay), monthlyAmount: expected.amount,
+    dueDate: installmentDueDate(created, installment, customer.paymentDay, customer.paymentStartMonth), monthlyAmount: expected.amount,
     paidAmount, remainingAmount: remaining, status,
     message: status === 'paid' ? 'Bu oy uchun to‘lov to‘liq qilindi.' :
       status === 'partial' ? `Bu oy uchun yana ${remaining} so‘m to‘lash kerak.` :
@@ -67,7 +65,7 @@ function registerMonthlyPaymentNotificationRoutes(app, { authenticate, customers
       const cursor = customers.find(filter, { projection: {
         mijoz_id: 1, name: 1, phoneNumber: 1, regionId: 1, assignedTo: 1,
         createdAt: 1, totalPrice: 1, downPayment: 1, totalPaid: 1,
-        remainingBalance: 1, termMonths: 1, paymentDay: 1,
+        remainingBalance: 1, termMonths: 1, paymentDay: 1, paymentStartMonth: 1,
       } }).sort({ mijoz_id: 1 });
       let batch = [];
       const rows = [];

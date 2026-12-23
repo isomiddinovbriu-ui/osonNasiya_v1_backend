@@ -35,6 +35,16 @@ Eski `seed:demo`, `seed:catalog`, `seed:regions` buyruqlari yangi tashkilot mode
 
 ## Asosiy endpointlar
 
+### Yangi savdolarda to‘lov savdo oyidan boshlanadi
+
+Bu qoida faqat yangi `POST /customers` orqali yaratiladigan mijozlarga qo‘llanadi. Backend `paymentStartMonth: "sale_month"` ni o‘zi saqlaydi; frontend yangi key yubormaydi. Mavjud mijozlar, jumladan avval yaratilgan `mijoz_3`, keyingi oydan boshlanadigan jadvalini saqlaydi. Eski yozuvlarda bu maydon bo‘lmasa `next_month` deb talqin qilinadi; ular avtomatik ko‘chirilmaydi va taqsimotlari o‘zgarmaydi.
+
+Yangi mijozda birinchi oylik savdo qilingan oyning o‘zida bo‘ladi. Masalan, 2026-yil dekabrda sotilgan 9 oylik mahsulotning oylari 2026-yil dekabr – 2027-yil avgust; 3 600 000 so‘m qarz har oy 400 000 so‘m. Boshlang‘ich to‘lov avvalgidek alohida, oylik jadval `totalPrice - downPayment` bo‘yicha hisoblanadi.
+
+Agar tanlangan `paymentDay` sotuv sanasidan oldin o‘tib ketgan bo‘lsa, birinchi muddat shu oyning oxirgi kuniga qo‘yiladi. Masalan, 28-dekabrda sotilib, `paymentDay: 24` bo‘lsa birinchi muddat 31-dekabr, keyingisi 24-yanvar. 29-dekabrda dekabr uchun pul qabul qilish mumkin, kechikish belgilanmaydi. 31-dekabrdan keyin qoldiq qolsa kechikish boshlanadi. Sotuv sanasi tanlangan kundan oldin yoki aynan o‘sha kun bo‘lsa, birinchi muddat tanlangan kunning o‘zi. Qisqa oylar va kabisa yili hisobga olinadi. Barcha sanalar `Asia/Tashkent` bo‘yicha.
+
+`GET /customers`, `GET /customers/:mijoz_id`, `GET /customers/:mijoz_id/payment-schedule` va sotuvchi savdo ro‘yxati `paymentStartMonth` ni ham qaytaradi (`sale_month` yoki `next_month`). `firstPaymentDate`, `contractEndDate`, oylar qoldig‘i, preview, kechikish, oylik bildirishnomalar, qarzdorlar ro‘yxati va dashboardlar har bir shartnomaning o‘z qoidasiga qarab ishlaydi. Yangi migratsiya yoki eski bazani qayta sanalash kerak emas. Test: `npm run test:payment-calendar`.
+
 ### To‘lov oylarini xodim tanlashi
 
 Oddiy `installment` to‘lovda `amount`, `method`, `forMonth` yetarli. `allocationMode` yuborilmasa `selected_month` deb olinadi. Summa tanlangan oyning qoldig‘iga sig‘sa yo‘nalish so‘ralmaydi. Faqat ortiqcha pul bo‘lsa `overflowDirection` tanlanadi. Qo‘lda taqsimlash uchun `allocationMode: "manual"` alohida variant bo‘lib qoladi. Bu oddiy, shaxsiy reja va boshliq rejasi to‘lov API-larining barchasiga tegishli. `{amount, method}` ning o‘zi yetarli emas: oy yoki qo‘lda taqsimot kerak. Boshlang‘ich `downPayment` oylik jadvaldan alohida; unga oy tanlanmaydi.
@@ -112,7 +122,7 @@ Server ishga tushganda eski `regionDateKey` unique indeksini yangi `organization
 
 ### To'lov qoidalari
 
-Yangi mijoz yaratishda `paymentDay` majburiy (1–31): masalan, `"paymentDay":25`. Birinchi ulush savdodan keyingi oyning 25-kunida, oxirgisi `termMonths`-oyda keladi. 29–31-kunlar qisqa oylarda o'sha oyning oxirgi kuniga moslanadi. Eski mijozda bu maydon bo'lmasa, avvalgi savdo sanasining kuni saqlanadi; mavjud ma'lumotlarga yangi kun taxminan yozilmaydi.
+Yangi mijoz yaratishda `paymentDay` majburiy (1–31): masalan, `"paymentDay":25`. Yangi mijozda birinchi ulush savdo oyidan boshlanadi; kun otib ketgan bolsa birinchi muddat oy oxiri. Eski mijozlar oldingi jadvalda qoladi. 29–31-kunlar qisqa oylarda o'sha oyning oxirgi kuniga moslanadi. Eski mijozda bu maydon bo'lmasa, avvalgi savdo sanasining kuni saqlanadi; mavjud ma'lumotlarga yangi kun taxminan yozilmaydi.
 
 Har bir to'lov paidAt sanasida tushum. Oylar allocationMode orqali xodim tanloviga muvofiq qoplanadi. Tahrir/bekor qilish boshqa to'lovlarning saqlangan oylarini o'zgartirmaydi. Tafsilotlar yuqoridagi 'To'lov oylarini xodim tanlashi' bo'limida.
 
@@ -365,7 +375,7 @@ Hisobotlarni faqat `org_admin` Bearer token bilan oladi. `from` va `to` sanalari
 - `GET /reports/debt` - joriy umumiy qarz (`totalDebt`), muddati o'tgan oyliklarning qoplanmagan qismi (`overdueDebt`) va tegishli mijozlar soni. Tarixiy `asOf` qabul qilinmaydi, chunki o'tmishdagi balans suratlari saqlanmagan. Eski yoki nomuvofiq yozuvlar `unclassifiedDebt` va `unclassifiedCustomers`da ko'rsatiladi.
 `GET /reports/monthly-underpaid?month=2026-10` shu oy ulushi hali yopilmagan mijozlarni qaytaradi. `paidAmount` shu oy qarziga taqsimlangan summa, shu oy tushumi emas. Qoldiq saqlangan oy taqsimotidan olinadi. Penya yoq.
 
-Kechikkan qarz: `(totalPrice - downPayment)` `termMonths` ulushga taqsimlanadi. Birinchi muddat keyingi oydagi `paymentDay`; qisqa oylarda oyning oxirgi kuni. Keyinroq tolash jadvalni uzaytirmaydi. Faol tolovlar xodim tanlagan oylarni yopadi; boshqa oy qarzi saqlanadi. CSV tegishli endpointdagi format=csv orqali olinadi.
+Kechikkan qarz: `(totalPrice - downPayment)` `termMonths` ulushga taqsimlanadi. Birinchi muddat shartnomadagi paymentStartMonth boyicha: yangida savdo oyi (kun otgan bolsa oy oxiri), eskida keyingi oy. Qisqa oylarda oyning oxirgi kuni. Keyinroq tolash jadvalni uzaytirmaydi. Faol tolovlar xodim tanlagan oylarni yopadi; boshqa oy qarzi saqlanadi. CSV tegishli endpointdagi format=csv orqali olinadi.
 
 ## Takroriy to'lovdan himoya
 

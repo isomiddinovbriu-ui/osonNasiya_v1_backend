@@ -66,10 +66,11 @@ function registerPaymentScheduleRoutes(app, { authenticate, customers, payments,
       const schedule = installmentSchedule(customer), created = localDate(customer.createdAt), today = localDate(new Date(now()));
       res.set('Cache-Control', 'no-store');
       return res.json({ mijoz_id: customer.mijoz_id, timezone: 'Asia/Tashkent', asOfDate: today,
+        paymentStartMonth: customer.paymentStartMonth === 'sale_month' ? 'sale_month' : 'next_month',
         excludedPaymentId: paymentId?.toLowerCase() ?? null, remainingBalance: customer.remainingBalance,
         availableAmount: [...remaining.values()].reduce((sum, amount) => sum + amount, 0),
         months: [...schedule.entries()].map(([month, scheduledAmount], index) => {
-          const dueDate = installmentDueDate(created, index + 1, customer.paymentDay), remainingAmount = remaining.get(month);
+          const dueDate = installmentDueDate(created, index + 1, customer.paymentDay, customer.paymentStartMonth), remainingAmount = remaining.get(month);
           return { month, dueDate, scheduledAmount, paidAmount: scheduledAmount - remainingAmount, remainingAmount,
             status: remainingAmount === 0 ? 'paid' : remainingAmount === scheduledAmount ? 'unpaid' : 'partial',
             isOverdue: remainingAmount > 0 && dueDate < today };

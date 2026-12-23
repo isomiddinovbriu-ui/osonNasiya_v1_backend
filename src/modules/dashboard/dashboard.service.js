@@ -1,4 +1,4 @@
-const { localDate, validDate, installmentDueDate } = require('../reports/reports.service');
+const { localDate, validDate, installmentDueDate, installmentNumber } = require('../reports/reports.service');
 const { allocatePayments } = require('../payments/payment-allocations');
 
 const TIMEZONE = 'Asia/Tashkent';
@@ -32,9 +32,8 @@ function dueForPeriod(customer, month, cutoffDate, outstanding) {
   const unpaid = outstanding.get(month) ?? 0;
   if (!unpaid) return 0;
   const created = localDate(customer.createdAt);
-  const installment = (Number(month.slice(0, 4)) - Number(created.slice(0, 4))) * 12 +
-    Number(month.slice(5, 7)) - Number(created.slice(5, 7));
-  if (installmentDueDate(created, installment, customer.paymentDay) > cutoffDate) return 0;
+  const installment = installmentNumber(customer, month);
+  if (installmentDueDate(created, installment, customer.paymentDay, customer.paymentStartMonth) > cutoffDate) return 0;
   return unpaid;
 }
 

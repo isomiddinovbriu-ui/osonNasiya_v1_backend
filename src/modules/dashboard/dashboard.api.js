@@ -3,7 +3,7 @@ const { ObjectId } = require('mongodb');
 const { TIMEZONE, parsePeriod, dueForPeriod, addPayment, newBucket, publicBucket,
   newSalesPeriod, addSalesPayment, newSalesCustomerSets, finishSalesPeriod } = require('./dashboard.service');
 const { allocatePayments } = require('../payments/payment-allocations');
-const { localDate, installmentDueDate } = require('../reports/reports.service');
+const { localDate, installmentDueDate, installmentNumber } = require('../reports/reports.service');
 
 function customerSearch(query) {
   if (query.search === undefined) return null;
@@ -56,7 +56,7 @@ function registerDashboardRoutes(app, { authenticate, customers, payments, logge
         month: newSalesPeriod('month', month), today: newSalesPeriod('date', date) };
       const filter = { ...(employeeId && { createdBy: employeeId }), ...(regionId && { regionId }) };
       const cursor = customers.find(filter, { projection: { _id: 1, totalPrice: 1, downPayment: 1,
-        termMonths: 1, paymentDay: 1, totalPaid: 1, remainingBalance: 1, createdAt: 1 } });
+        termMonths: 1, paymentDay: 1, paymentStartMonth: 1, totalPaid: 1, remainingBalance: 1, createdAt: 1 } });
       const monthPaidCustomers = newSalesCustomerSets();
       const dayPaidCustomers = newSalesCustomerSets();
       const monthCutoff = new Date(Math.min(day.end.getTime(), monthDates.end.getTime()));
@@ -96,8 +96,8 @@ function registerDashboardRoutes(app, { authenticate, customers, payments, logge
           if (todayDue > 0) {
             // Only installments whose due date is exactly the selected day belong to today's card.
             const created = localDate(customer.createdAt);
-            const n = (Number(date.slice(0, 4)) - Number(created.slice(0, 4))) * 12 + Number(date.slice(5, 7)) - Number(created.slice(5, 7));
-            if (n >= 1 && installmentDueDate(created, n, customer.paymentDay) === date) {
+            const n = installmentNumber(customer, date.slice(0, 7));
+            if (n >= 1 && installmentDueDate(created, n, customer.paymentDay, customer.paymentStartMonth) === date) {
               result.today.dueRemainingAmount += todayDue;
               result.today.dueCustomerCount++;
             }

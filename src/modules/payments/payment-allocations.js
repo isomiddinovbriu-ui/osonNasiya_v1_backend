@@ -8,7 +8,7 @@ function installmentSchedule(customer) {
   const remaining = new Map();
   const created = localDate(customer.createdAt);
   for (let installment = 1; installment <= customer.termMonths; installment++) {
-    const month = installmentDueDate(created, installment, customer.paymentDay).slice(0, 7);
+    const month = installmentDueDate(created, installment, customer.paymentDay, customer.paymentStartMonth).slice(0, 7);
     const expected = monthlyExpected(customer, month);
     if (expected) remaining.set(month, expected.amount);
   }

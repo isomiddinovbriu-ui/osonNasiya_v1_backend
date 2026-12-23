@@ -1,15 +1,16 @@
-const { localDate, installmentDueDate, collectionWorkItem, overdueAmount } = require('../reports/reports.service');
+const { localDate, installmentDueDate, installmentNumber, collectionWorkItem, overdueAmount } = require('../reports/reports.service');
 const { allocatePayments } = require('./payment-allocations');
 
 function scheduleSummary(customer, date = new Date()) {
   const created = localDate(customer.createdAt);
   const today = localDate(date);
-  const contractEndDate = installmentDueDate(created, customer.termMonths, customer.paymentDay);
+  const contractEndDate = installmentDueDate(created, customer.termMonths, customer.paymentDay, customer.paymentStartMonth);
   const remaining = Array.isArray(customer.payments) ? allocatePayments(customer, customer.payments).remaining : undefined;
   const work = collectionWorkItem(customer, today, remaining);
   return {
+    paymentStartMonth: customer.paymentStartMonth === 'sale_month' ? 'sale_month' : 'next_month',
     paymentDay: customer.paymentDay ?? Number(created.slice(8)),
-    firstPaymentDate: installmentDueDate(created, 1, customer.paymentDay), contractEndDate,
+    firstPaymentDate: installmentDueDate(created, 1, customer.paymentDay, customer.paymentStartMonth), contractEndDate,
     dueAmount: overdueAmount(customer, today, remaining),
     isOverdue: Boolean(work && work.daysOverdue > 0), daysOverdue: work?.daysOverdue ?? 0,
     isContractOverdue: customer.remainingBalance > 0 && today > contractEndDate,
@@ -19,12 +20,11 @@ function scheduleSummary(customer, date = new Date()) {
 function paymentTiming(customer, payment, allocations = []) {
   const created = localDate(customer.createdAt);
   const paidDate = localDate(payment.paidAt);
-  const contractEndDate = installmentDueDate(created, customer.termMonths, customer.paymentDay);
+  const contractEndDate = installmentDueDate(created, customer.termMonths, customer.paymentDay, customer.paymentStartMonth);
   let daysLate = 0;
   for (const item of allocations) {
-    const month = (Number(item.month.slice(0, 4)) - Number(created.slice(0, 4))) * 12 +
-      Number(item.month.slice(5, 7)) - Number(created.slice(5, 7));
-    const due = installmentDueDate(created, month, customer.paymentDay);
+    const month = installmentNumber(customer, item.month);
+    const due = installmentDueDate(created, month, customer.paymentDay, customer.paymentStartMonth);
     daysLate = Math.max(daysLate, Math.round((Date.parse(paidDate + 'T00:00:00Z') - Date.parse(due + 'T00:00:00Z')) / 86400000));
   }
   return { isLate: daysLate > 0, daysLate, paidAfterContractEnd: paidDate > contractEndDate, contractEndDate };
