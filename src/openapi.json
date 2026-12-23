@@ -3001,7 +3001,7 @@
           "Regions"
         ],
         "summary": "Hududni yangilash",
-        "description": "Super-admin istalgan, sotuvchi o'zi yaratgan hududni yangilaydi.",
+        "description": "Adminlar istalgan, sotuvchi va mahsulot yaratuvchi faqat o‘zi yaratgan hududni yangilaydi.",
         "security": [
           {
             "bearerAuth": []

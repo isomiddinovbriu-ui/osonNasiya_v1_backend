@@ -107,21 +107,24 @@ function registerRegionRoutes(app, { regions, customers, dailyPlans, assignments
     }
   }
 
-  function requireRegionEditor(_req, res, next) {
-    const currentUser = res.locals.currentUser;
-    const region = res.locals.region;
-    if (!isAdmin(currentUser) &&
-        (!hasRole(currentUser, 'sotuvchi') || !region.createdBy.equals(currentUser._id))) {
-      return res.status(403).json({ message: 'Bu hududni o‘zgartirishga ruxsat yo‘q.' });
-    }
-    return next();
+  function requireRegionEditor(allowProductCreator = false) {
+    return (_req, res, next) => {
+      const currentUser = res.locals.currentUser;
+      const region = res.locals.region;
+      if (!isAdmin(currentUser) &&
+          (!(hasRole(currentUser, 'sotuvchi') || allowProductCreator && hasRole(currentUser, 'product_creator')) ||
+            !region.createdBy.equals(currentUser._id))) {
+        return res.status(403).json({ message: 'Bu hududni o‘zgartirishga ruxsat yo‘q.' });
+      }
+      return next();
+    };
   }
 
   app.get('/regions/:id', authenticate, loadRegion, (_req, res) => {
     return res.json({ region: publicRegion(res.locals.region) });
   });
 
-  app.patch('/regions/:id', authenticate, loadRegion, requireRegionEditor, async (req, res) => {
+  app.patch('/regions/:id', authenticate, loadRegion, requireRegionEditor(true), async (req, res) => {
     if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
       return res.status(400).json({ message: 'O‘zgartiriladigan maydonlarni kiriting.' });
     }
@@ -153,7 +156,7 @@ function registerRegionRoutes(app, { regions, customers, dailyPlans, assignments
       changes.updatedBy = res.locals.currentUser._id;
       changes.auditVersion = (previous.auditVersion ?? 0) + 1;
       const filter = regionVersionFilter(previous);
-      if (hasRole(res.locals.currentUser, 'sotuvchi')) filter.createdBy = res.locals.currentUser._id;
+      if (!isAdmin(res.locals.currentUser)) filter.createdBy = res.locals.currentUser._id;
       let updated;
       await withRollback(async (step) => {
         updated = await step(() => regions.findOneAndUpdate(filter, { $set: changes }, { returnDocument: 'after' }),
@@ -170,7 +173,7 @@ function registerRegionRoutes(app, { regions, customers, dailyPlans, assignments
     }
   });
 
-  app.delete('/regions/:id', authenticate, loadRegion, requireRegionEditor, async (_req, res) => {
+  app.delete('/regions/:id', authenticate, loadRegion, requireRegionEditor(), async (_req, res) => {
     try {
       if (await customers.countDocuments({ regionId: res.locals.region._id }, { limit: 1 })) {
         return res.status(409).json({ message: 'Bu hududga mijozlar biriktirilgan.' });
