@@ -383,7 +383,7 @@
           "Reports"
         ],
         "summary": "Sotuvchining ozi yaratgan mijozlari va sotgan mahsulotlari royxati",
-        "description": "Only employee in active sotuvchi mode. Seller and organization come from token; createdBy/sellerId/organizationId parameters are rejected. One row per customer sale. Date filters use sale creation in Asia/Tashkent, default all time. date cannot mix with from/to; bounds inclusive and may be open-ended. Totals cover all matching sales, independent of pagination. Financial balances are current, including later payments by any collector, edits and voids. totalPaidAmount includes downPaymentAmount. This is not receipt-period cash revenue. Product name is the stored sale name; missing catalog products do not erase sales. Existing admin reports remain separate.",
+        "description": "Only employee in active sotuvchi mode. Seller and organization come from token; createdBy/sellerId/organizationId parameters are rejected. One row per customer sale. Date filters use sale creation in Asia/Tashkent, default all time. date cannot mix with from/to; bounds inclusive and may be open-ended. Totals cover all matching sales, independent of pagination. meta.total and meta.soldAmount use the selected filters; meta.todayTotal and meta.todaySoldAmount cover all of this seller's sales today, regardless of filters. soldAmount is the sum of contract totalPrice, not cash received. Financial balances are current, including later payments by any collector, edits and voids. totalPaidAmount includes downPaymentAmount. Product name is the stored sale name; missing catalog products do not erase sales. Existing admin reports remain separate.",
         "security": [
           {
             "bearerAuth": []
@@ -425,6 +425,12 @@
               "type": "string",
               "pattern": "^[a-fA-F0-9]{24}$"
             }
+          },
+          {
+            "name": "groupId",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "pattern": "^[a-fA-F0-9]{24}$" }
           },
           {
             "name": "productId",
@@ -7456,6 +7462,11 @@
           "pattern": "^[a-fA-F0-9]{24}$",
           "nullable": true
         },
+        "groupId": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{24}$",
+          "nullable": true
+        },
         "productId": {
           "type": "string",
           "pattern": "^[a-fA-F0-9]{24}$",
@@ -7487,6 +7498,17 @@
         },
         "summary": {
           "$ref": "#/components/schemas/SellerSalesSummary"
+        },
+        "meta": {
+          "type": "object",
+          "properties": {
+            "total": { "type": "integer", "minimum": 0 },
+            "soldAmount": { "type": "integer", "minimum": 0 },
+            "todayTotal": { "type": "integer", "minimum": 0 },
+            "todaySoldAmount": { "type": "integer", "minimum": 0 },
+            "page": { "type": "integer", "minimum": 1 },
+            "limit": { "type": "integer", "minimum": 1 }
+          }
         },
         "sales": {
           "type": "array",

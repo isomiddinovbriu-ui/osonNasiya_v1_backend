@@ -6,11 +6,11 @@ function registerSellerSalesRoutes(app, { authenticate, customers, logger, now }
   app.get('/reports/my-sales', authenticate, async (req, res) => {
     const actor = res.locals.currentUser;
     if (!hasRole(actor, 'sotuvchi')) return res.status(403).json({ message: 'Bu hisobot sotuvchi uchun.' });
-    const { date, from, to, regionId, productId, search, paymentStatus = 'all', page = '1', limit = '20' } = req.query;
-    if (Object.keys(req.query).some((key) => !['date', 'from', 'to', 'regionId', 'productId', 'search', 'paymentStatus', 'page', 'limit'].includes(key)) ||
+    const { date, from, to, regionId, groupId, productId, search, paymentStatus = 'all', page = '1', limit = '20' } = req.query;
+    if (Object.keys(req.query).some((key) => !['date', 'from', 'to', 'regionId', 'groupId', 'productId', 'search', 'paymentStatus', 'page', 'limit'].includes(key)) ||
         Object.values(req.query).some((value) => typeof value !== 'string') ||
         [date, from, to].some((value) => value !== undefined && !validDate(value)) || date !== undefined && (from !== undefined || to !== undefined) ||
-        from && to && from > to || [regionId, productId].some((value) => value !== undefined && !/^[a-f\d]{24}$/i.test(value)) ||
+        from && to && from > to || [regionId, groupId, productId].some((value) => value !== undefined && !/^[a-f\d]{24}$/i.test(value)) ||
         search !== undefined && (!search.trim() || search.trim().length > 100) || !['all', 'paid', 'debt'].includes(paymentStatus) ||
         !/^[1-9]\d*$/.test(page) || !/^[1-9]\d*$/.test(limit) || !Number.isSafeInteger(Number(page)) ||
         !Number.isSafeInteger(Number(limit)) || Number(limit) > 100 || !Number.isSafeInteger((Number(page) - 1) * Number(limit))) {
@@ -20,6 +20,7 @@ function registerSellerSalesRoutes(app, { authenticate, customers, logger, now }
       // The authenticated creator is mandatory; neither collectors nor assignees
       // become the seller when they receive money or manage this customer.
       const filter = { createdBy: actor._id, ...(regionId && { regionId: new ObjectId(regionId) }),
+        ...(groupId && { groupId: new ObjectId(groupId) }),
         ...(productId && { productId: new ObjectId(productId) }) };
       const start = date ?? from, end = date ?? to;
       if (start || end) filter.createdAt = {
@@ -32,7 +33,10 @@ function registerSellerSalesRoutes(app, { authenticate, customers, logger, now }
         filter.$or = ['name', 'phoneNumber', 'addPhoneNumber', 'productName'].map((key) => ({ [key]: pattern }));
         if (/^[1-9]\d*$/.test(value) && Number.isSafeInteger(Number(value))) filter.$or.push({ mijoz_id: Number(value) });
       }
-      const [data] = await customers.aggregate([
+      const today = localDate(new Date(now()));
+      const todayStart = new Date(`${today}T00:00:00+05:00`);
+      const todayEnd = new Date(todayStart.getTime() + 86400000);
+      const [result, todayData] = await Promise.all([customers.aggregate([
         { $match: filter },
         { $facet: {
           summary: [{ $group: { _id: null, salesCount: { $sum: 1 }, soldAmount: { $sum: '$totalPrice' },
@@ -47,14 +51,22 @@ function registerSellerSalesRoutes(app, { authenticate, customers, logger, now }
               groupId: 1, totalPrice: 1, downPayment: 1, totalPaid: 1, remainingBalance: 1,
               termMonths: 1, paymentDay: 1, paymentStartMonth: 1, description: 1, createdAt: 1, createdBy: 1 } }],
         } },
-      ]).toArray();
+      ]).toArray(), customers.aggregate([
+        { $match: { createdBy: actor._id, createdAt: { $gte: todayStart, $lt: todayEnd } } },
+        { $group: { _id: null, count: { $sum: 1 }, soldAmount: { $sum: '$totalPrice' } } },
+      ]).toArray()]);
+      const data = result[0];
       const { _id, ...summary } = data?.summary[0] ?? { salesCount: 0, soldAmount: 0, downPaymentAmount: 0,
         totalPaidAmount: 0, remainingAmount: 0, fullyPaidCount: 0, debtorCount: 0 };
       res.set('Cache-Control', 'no-store');
       return res.json({ scope: 'me', sellerId: String(actor._id), timezone: 'Asia/Tashkent', asOf: new Date(now()),
         date: date ?? null, from: from ?? null, to: to ?? null, regionId: regionId?.toLowerCase() ?? null,
+        groupId: groupId?.toLowerCase() ?? null,
         productId: productId?.toLowerCase() ?? null, search: search?.trim() ?? null, paymentStatus,
         total: summary.salesCount, page: Number(page), limit: Number(limit), summary,
+        meta: { total: summary.salesCount, soldAmount: summary.soldAmount,
+          todayTotal: todayData[0]?.count ?? 0, todaySoldAmount: todayData[0]?.soldAmount ?? 0,
+          page: Number(page), limit: Number(limit) },
         sales: (data?.sales ?? []).map((row) => {
           const saleDate = localDate(row.createdAt);
           return { customerId: String(row._id), mijoz_id: row.mijoz_id, customerName: row.name,
