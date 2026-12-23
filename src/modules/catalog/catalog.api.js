@@ -5,6 +5,7 @@ const { ObjectId } = require('mongodb');
 const { nextProductUniversalId } = require('./product-id.service');
 const { withRollback } = require('../customers/rollback');
 const { ensureProductNotification } = require('../notifications/product-notifications.service');
+const { localDate, validDate } = require('../reports/reports.service');
 
 const MAX_IMAGES = 10;
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
@@ -180,6 +181,46 @@ function registerCatalogRoutes(app, { authenticate, productCategories: categorie
       const items = await products.find(categoryId ? { categoryId: new ObjectId(categoryId) } : {}).sort({ createdAt: -1 }).toArray();
       return res.json({ products: items.map(publicProduct) });
     } catch (error) { return fail(res, error, 'Mahsulotlarni olishda xatolik:'); }
+  });
+
+  app.get('/products/my-statistics', authenticate, editor, async (req, res) => {
+    const { date, from, to, categoryId, productId, page = '1', limit = '20' } = req.query;
+    const allowed = ['date', 'from', 'to', 'categoryId', 'productId', 'page', 'limit'];
+    if (Object.keys(req.query).some((field) => !allowed.includes(field)) ||
+        Object.values(req.query).some((value) => typeof value !== 'string') ||
+        [date, from, to].some((value) => value !== undefined && !validDate(value)) ||
+        date !== undefined && (from !== undefined || to !== undefined) ||
+        from && to && from > to ||
+        [categoryId, productId].some((value) => value !== undefined && !ObjectId.isValid(value)) ||
+        !/^[1-9]\d*$/.test(page) || !/^[1-9]\d*$/.test(limit) ||
+        !Number.isSafeInteger(Number(page)) || !Number.isSafeInteger(Number(limit)) ||
+        Number(limit) > 100 || !Number.isSafeInteger((Number(page) - 1) * Number(limit))) {
+      return res.status(400).json({ message: 'Mahsulot statistikasi filtrlari noto‘g‘ri.' });
+    }
+    const today = localDate(new Date(now()));
+    const start = date ?? from ?? (to ? undefined : today);
+    const end = date ?? to ?? (from ? undefined : today);
+    if (start && end && (new Date(`${end}T00:00:00+05:00`) - new Date(`${start}T00:00:00+05:00`)) / 86400000 > 3660) {
+      return res.status(400).json({ message: 'Sana oralig‘i 3660 kundan oshmasligi kerak.' });
+    }
+    const todayStart = new Date(`${today}T00:00:00+05:00`);
+    const todayEnd = new Date(todayStart.getTime() + 86400000);
+    const filter = { createdBy: res.locals.currentUser._id,
+      ...(categoryId && { categoryId: new ObjectId(categoryId) }),
+      ...(productId && { _id: new ObjectId(productId) }) };
+    if (start || end) filter.createdAt = {
+      ...(start && { $gte: new Date(`${start}T00:00:00+05:00`) }),
+      ...(end && { $lt: new Date(new Date(`${end}T00:00:00+05:00`).getTime() + 86400000) }),
+    };
+    try {
+      const [total, todayTotal, items] = await Promise.all([
+        products.countDocuments(filter),
+        products.countDocuments({ createdBy: res.locals.currentUser._id, createdAt: { $gte: todayStart, $lt: todayEnd } }),
+        products.find(filter).sort({ createdAt: -1, _id: -1 }).skip((Number(page) - 1) * Number(limit)).limit(Number(limit)).toArray(),
+      ]);
+      return res.json({ products: items.map(publicProduct), meta: { total, todayTotal, page: Number(page), limit: Number(limit),
+        date: date ?? null, from: start ?? null, to: end ?? null } });
+    } catch (error) { return fail(res, error, 'Mahsulot statistikasi xatoligi:'); }
   });
 
   app.get('/products/search', authenticate, async (req, res) => {

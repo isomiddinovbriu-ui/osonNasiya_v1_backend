@@ -2590,6 +2590,28 @@
         }
       }
     },
+    "/products/my-statistics": {
+      "get": {
+        "tags": ["Catalog"],
+        "summary": "Mahsulot yaratuvchining sana bo‘yicha ro‘yxati va statistikasi",
+        "description": "Faqat joriy foydalanuvchi yaratgan mahsulotlar. Sana berilmasa bugungi kun (Asia/Tashkent) olinadi. date bitta kun, from va to esa ikki chegarasi ham kiritiladigan yoki bir tomoni ochiq sana oralig‘i. categoryId asosiy guruh IDsi. meta.total filtrlarga mos barcha mahsulotlar soni, meta.todayTotal esa joriy foydalanuvchining bugungi jami soni.",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "date", "in": "query", "schema": { "type": "string", "format": "date" } },
+          { "name": "from", "in": "query", "schema": { "type": "string", "format": "date" } },
+          { "name": "to", "in": "query", "schema": { "type": "string", "format": "date" } },
+          { "name": "categoryId", "in": "query", "schema": { "type": "string" } },
+          { "name": "productId", "in": "query", "schema": { "type": "string" } },
+          { "name": "page", "in": "query", "schema": { "type": "integer", "minimum": 1, "default": 1 } },
+          { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 } }
+        ],
+        "responses": {
+          "200": { "description": "Mahsulotlar va hisob", "content": { "application/json": { "schema": { "type": "object", "properties": { "products": { "type": "array", "items": { "$ref": "#/components/schemas/Product" } }, "meta": { "type": "object", "properties": { "total": { "type": "integer" }, "todayTotal": { "type": "integer" }, "page": { "type": "integer" }, "limit": { "type": "integer" }, "date": { "type": "string", "nullable": true }, "from": { "type": "string", "nullable": true }, "to": { "type": "string", "nullable": true } } } } } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
     "/products/{id}": {
       "parameters": [
         {

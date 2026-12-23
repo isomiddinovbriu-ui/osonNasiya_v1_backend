@@ -115,6 +115,7 @@ async function start() {
     await seedPaymentApps(paymentApps);
     await productCategories.createIndex({ organizationId: 1, parentId: 1, nameKey: 1 }, { unique: true });
     await products.createIndex({ categoryId: 1, createdAt: -1 });
+    await products.createIndex({ organizationId: 1, createdBy: 1, createdAt: -1, _id: -1 });
     await migrateCatalogGroups(productCategories, products);
     await prepareProductIds(products, counters);
 
