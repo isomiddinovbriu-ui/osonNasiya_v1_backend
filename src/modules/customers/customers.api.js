@@ -481,7 +481,7 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
       }, logger);
       return res.status(201).json({ customer: publicCustomer({ ...document, _id: result.insertedId, payments: initialPayment ? [initialPayment] : [] }) });
     } catch (error) {
-      if (error.status) return res.status(error.status).json({ message: error.message, ...(error.code && { code: error.code }), ...(error.assignments && { assignments: error.assignments }) });
+      if (error.status) return res.status(error.status).json({ message: error.message, ...(error.code && { code: error.code }), ...(error.assignments && { assignments: error.assignments }), ...(error.allocationDetails && { allocationDetails: error.allocationDetails }) });
       logger.error('Mijoz yaratishda xatolik:', error);
       return res.status(500).json({ message: 'Serverda xatolik yuz berdi.' });
     }
@@ -581,7 +581,7 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
       }, logger);
       return res.json({ customer: publicCustomer((await withPayments([updated]))[0]), audit: audit ? publicAudit(audit) : null });
     } catch (error) {
-      if (error.status) return res.status(error.status).json({ message: error.message, ...(error.code && { code: error.code }), ...(error.assignments && { assignments: error.assignments }) });
+      if (error.status) return res.status(error.status).json({ message: error.message, ...(error.code && { code: error.code }), ...(error.assignments && { assignments: error.assignments }), ...(error.allocationDetails && { allocationDetails: error.allocationDetails }) });
       logger.error('Mijozni yangilashda xatolik:', error);
       return res.status(500).json({ message: 'Serverda xatolik yuz berdi.' });
     }
@@ -638,7 +638,7 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
       }, logger);
       return res.json({ customer: publicCustomer((await withPayments([updated]))[0]), audit: audit ? publicAudit(audit) : null });
     } catch (error) {
-      if (error.status) return res.status(error.status).json({ message: error.message, ...(error.code && { code: error.code }), ...(error.assignments && { assignments: error.assignments }) });
+      if (error.status) return res.status(error.status).json({ message: error.message, ...(error.code && { code: error.code }), ...(error.assignments && { assignments: error.assignments }), ...(error.allocationDetails && { allocationDetails: error.allocationDetails }) });
       logger.error('Mijoz shartlarini yangilashda xatolik:', error);
       return res.status(500).json({ message: 'Serverda xatolik yuz berdi.' });
     }
@@ -755,7 +755,7 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
           if (existing) return replay(existing);
         } catch (lookupError) { logger.error('Takroriy to‘lovni tekshirishda xatolik:', lookupError); }
       }
-      if (error.status) return res.status(error.status).json({ message: error.message, ...(error.code && { code: error.code }), ...(error.assignments && { assignments: error.assignments }) });
+      if (error.status) return res.status(error.status).json({ message: error.message, ...(error.code && { code: error.code }), ...(error.assignments && { assignments: error.assignments }), ...(error.allocationDetails && { allocationDetails: error.allocationDetails }) });
       logger.error('To‘lovni yozishda xatolik:', error);
       return res.status(500).json({ message: 'Serverda xatolik yuz berdi.' });
     }
@@ -907,7 +907,7 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
       return res.json({ payment: publicCustomer(hydrated).payments.find((item) => item.paymentId === paymentId.toString()),
         customer: publicCustomer(hydrated), audit: audit ? publicAudit(audit) : null });
     } catch (error) {
-      if (error.status) return res.status(error.status).json({ message: error.message, ...(error.code && { code: error.code }), ...(error.assignments && { assignments: error.assignments }) });
+      if (error.status) return res.status(error.status).json({ message: error.message, ...(error.code && { code: error.code }), ...(error.assignments && { assignments: error.assignments }), ...(error.allocationDetails && { allocationDetails: error.allocationDetails }) });
       logger.error('To‘lovni tahrirlashda xatolik:', error);
       return res.status(500).json({ message: 'Serverda xatolik yuz berdi.' });
     }
@@ -1021,7 +1021,7 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
       }, logger);
       return res.json({ payment: publicPayment(updatedPayment), customer: publicCustomer((await withPayments([updatedCustomer]))[0]), audit: publicAudit(audit) });
     } catch (error) {
-      if (error.status) return res.status(error.status).json({ message: error.message, ...(error.code && { code: error.code }), ...(error.assignments && { assignments: error.assignments }) });
+      if (error.status) return res.status(error.status).json({ message: error.message, ...(error.code && { code: error.code }), ...(error.assignments && { assignments: error.assignments }), ...(error.allocationDetails && { allocationDetails: error.allocationDetails }) });
       logger.error('To‘lovni bekor qilishda xatolik:', error);
       return res.status(500).json({ message: 'Serverda xatolik yuz berdi.' });
     }

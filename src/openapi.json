@@ -61,6 +61,262 @@
     }
   ],
   "paths": {
+    "/customers/{mijoz_id}/payments/preview": {
+      "post": {
+        "tags": [
+          "Payments"
+        ],
+        "summary": "Tasdiqlashdan oldin tolov taqsimotini korish",
+        "description": "Read-only POST: no receipt, balance, audit or notification writes. amount + forMonth is sufficient when amount fits month. HTTP 200 canSubmit=false / requiresDirection=true shows selectedMonthRemaining, excessAmount and availableDirections. Then choose a direction and preview again. Manual mode remains optional advanced entry. Preview reserves nothing; actual payment revalidates under lock. Organization users only; edits require payment owner or org admin.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "mijoz_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentPreviewResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or filter"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found within organization"
+          },
+          "409": {
+            "description": "PAYMENT_AMOUNT_EXCEEDED, MONTH_CAPACITY_EXCEEDED, DIRECTION_CAPACITY_EXCEEDED, PAYMENT_ALLOCATION_CONFLICT"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymentPreviewRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notifications/daily-plans": {
+      "get": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Boshliqqa xodim reja ochgani haqidagi xabarlar",
+        "description": "Only recipient org_admin. Each successful opening/reopening creates one snapshot. date filters plan date, not opening time. Filters optional. unreadCount covers all recipient unread plan notifications regardless of filters. Employees and super admin cannot access this personal inbox. No historical backfill.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "regionId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{24}$"
+            }
+          },
+          {
+            "name": "ownerId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{24}$"
+            }
+          },
+          {
+            "name": "is_read",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DailyPlanNotifications"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or filter"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found within organization"
+          }
+        }
+      }
+    },
+    "/notifications/daily-plans/{id}/read": {
+      "patch": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Bitta shaxsiy reja xabarini oqildi qilish",
+        "description": "Only recipient org_admin. Repeated read preserves original readAt.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{24}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "notification": {
+                      "$ref": "#/components/schemas/DailyPlanNotification"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or filter"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found within organization"
+          }
+        }
+      }
+    },
+    "/notifications/daily-plans/read-all": {
+      "patch": {
+        "tags": [
+          "Notifications"
+        ],
+        "summary": "Boshliqning barcha shaxsiy reja xabarlarini oqildi qilish",
+        "description": "Marks only this recipient across all plan dates, regions and owners.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "markedCount": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or filter"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "description": "Not found within organization"
+          }
+        }
+      }
+    },
     "/customers/{mijoz_id}/payment-schedule": {
       "get": {
         "tags": [
@@ -1278,7 +1534,7 @@
           "Payments"
         ],
         "summary": "Boshliq rejasi sahifasidan tolov qabul qilish",
-        "description": "Pul paidAt sanasida tushum; oylar xodim tanlagan taqsimot boyicha yopiladi. Har qanday sahifadan yozilganda mos ochiq shaxsiy hudud rejasi avtomatik topiladi. Reja bolmasa tolov oddiy saqlanadi. dailyPlanId body orqali tanlanmaydi. Idempotency-Key tavsiya qilinadi. Bitta mos boshlangan boshliq rejasi avtomatik topiladi; bir nechta bolsa 409 ASSIGNMENT_SELECTION_REQUIRED va assignments variantlari qaytadi. assignmentId bilan tanlang. finishedAt biriktirishni toxtatmaydi. Boshliq yopgan rejadan aniq yuborilgan tolov oddiy tushum boladi, assignmentContextId/assignmentWarning va alohida notification/tarix saqlanadi. allocationMode is mandatory for new installment receipts. manual: allocations [{month,amount}], exact sum. selected_month: forMonth + overflowDirection forward/backward. Selected month first, then the chosen direction only. Invalid capacity returns 409 DIRECTION_CAPACITY_EXCEEDED or MONTH_CAPACITY_EXCEEDED without accepting money. Other receipts remain fixed. Use GET /customers/{mijoz_id}/payment-schedule before entry; ?paymentId=... exposes capacity excluding only that owned receipt during edit.",
+        "description": "Pul paidAt sanasida tushum; oylar xodim tanlagan taqsimot boyicha yopiladi. Har qanday sahifadan yozilganda mos ochiq shaxsiy hudud rejasi avtomatik topiladi. Reja bolmasa tolov oddiy saqlanadi. dailyPlanId body orqali tanlanmaydi. Idempotency-Key tavsiya qilinadi. Bitta mos boshlangan boshliq rejasi avtomatik topiladi; bir nechta bolsa 409 ASSIGNMENT_SELECTION_REQUIRED va assignments variantlari qaytadi. assignmentId bilan tanlang. finishedAt biriktirishni toxtatmaydi. Boshliq yopgan rejadan aniq yuborilgan tolov oddiy tushum boladi, assignmentContextId/assignmentWarning va alohida notification/tarix saqlanadi. Simple receipts need amount + forMonth (+ method on actual payment); allocationMode is optional and defaults to selected_month. manual: allocations [{month,amount}], exact sum. selected_month: forMonth, with overflowDirection forward/backward only when amount exceeds that month capacity. Selected month first, then the chosen direction only. Invalid capacity returns 409 DIRECTION_CAPACITY_EXCEEDED or MONTH_CAPACITY_EXCEEDED without accepting money. Other receipts remain fixed. Use GET /customers/{mijoz_id}/payment-schedule before entry; ?paymentId=... exposes capacity excluding only that owned receipt during edit. Use POST /customers/{mijoz_id}/payments/preview to display distribution before confirmation. Actual payment without direction and with excess returns 409 DIRECTION_REQUIRED plus allocationDetails; nothing is saved.",
         "security": [
           {
             "bearerAuth": []
@@ -4424,7 +4680,7 @@
           "Payments"
         ],
         "summary": "Mijozning keyingi to'lovini yozish",
-        "description": "Pul paidAt sanasida tushum; oylar xodim tanlagan taqsimot boyicha yopiladi. Har qanday sahifadan yozilganda mos ochiq shaxsiy hudud rejasi avtomatik topiladi. Reja bolmasa tolov oddiy saqlanadi. dailyPlanId body orqali tanlanmaydi. Idempotency-Key tavsiya qilinadi. Bitta mos boshlangan boshliq rejasi avtomatik topiladi; bir nechta bolsa 409 ASSIGNMENT_SELECTION_REQUIRED va assignments variantlari qaytadi. assignmentId bilan tanlang. finishedAt biriktirishni toxtatmaydi. Boshliq yopgan rejadan aniq yuborilgan tolov oddiy tushum boladi, assignmentContextId/assignmentWarning va alohida notification/tarix saqlanadi. allocationMode is mandatory for new installment receipts. manual: allocations [{month,amount}], exact sum. selected_month: forMonth + overflowDirection forward/backward. Selected month first, then the chosen direction only. Invalid capacity returns 409 DIRECTION_CAPACITY_EXCEEDED or MONTH_CAPACITY_EXCEEDED without accepting money. Other receipts remain fixed. Use GET /customers/{mijoz_id}/payment-schedule before entry; ?paymentId=... exposes capacity excluding only that owned receipt during edit.",
+        "description": "Pul paidAt sanasida tushum; oylar xodim tanlagan taqsimot boyicha yopiladi. Har qanday sahifadan yozilganda mos ochiq shaxsiy hudud rejasi avtomatik topiladi. Reja bolmasa tolov oddiy saqlanadi. dailyPlanId body orqali tanlanmaydi. Idempotency-Key tavsiya qilinadi. Bitta mos boshlangan boshliq rejasi avtomatik topiladi; bir nechta bolsa 409 ASSIGNMENT_SELECTION_REQUIRED va assignments variantlari qaytadi. assignmentId bilan tanlang. finishedAt biriktirishni toxtatmaydi. Boshliq yopgan rejadan aniq yuborilgan tolov oddiy tushum boladi, assignmentContextId/assignmentWarning va alohida notification/tarix saqlanadi. Simple receipts need amount + forMonth (+ method on actual payment); allocationMode is optional and defaults to selected_month. manual: allocations [{month,amount}], exact sum. selected_month: forMonth, with overflowDirection forward/backward only when amount exceeds that month capacity. Selected month first, then the chosen direction only. Invalid capacity returns 409 DIRECTION_CAPACITY_EXCEEDED or MONTH_CAPACITY_EXCEEDED without accepting money. Other receipts remain fixed. Use GET /customers/{mijoz_id}/payment-schedule before entry; ?paymentId=... exposes capacity excluding only that owned receipt during edit. Use POST /customers/{mijoz_id}/payments/preview to display distribution before confirmation. Actual payment without direction and with excess returns 409 DIRECTION_REQUIRED plus allocationDetails; nothing is saved.",
         "security": [
           {
             "bearerAuth": []
@@ -5082,7 +5338,7 @@
           "Payments"
         ],
         "summary": "To'lovni tahrirlash",
-        "description": "Xodim istalgan ish rolida faqat ozi kiritgan faol tolovni tahrirlaydi. Org_admin oz tashkilotidagi barcha faol tolovlarni tahrirlaydi. Super admin tahrirlay olmaydi. reason ixtiyoriy. paidAt va receivedBy ozgarmaydi; auditda tahrir paytidagi rol yoziladi. Boshlangich tolov summasi ozgarsa downPayment ham yangilanadi. Rejadagi summa ham moslashtiriladi. Faqat tahrirlanayotgan tolov taqsimoti yangilanadi; boshqa tolovlar oylari saqlanadi. timingAtReceipt saqlanadi. allocationMode is mandatory for new installment receipts. manual: allocations [{month,amount}], exact sum. selected_month: forMonth + overflowDirection forward/backward. Selected month first, then the chosen direction only. Invalid capacity returns 409 DIRECTION_CAPACITY_EXCEEDED or MONTH_CAPACITY_EXCEEDED without accepting money. Other receipts remain fixed. Use GET /customers/{mijoz_id}/payment-schedule before entry; ?paymentId=... exposes capacity excluding only that owned receipt during edit.",
+        "description": "Xodim istalgan ish rolida faqat ozi kiritgan faol tolovni tahrirlaydi. Org_admin oz tashkilotidagi barcha faol tolovlarni tahrirlaydi. Super admin tahrirlay olmaydi. reason ixtiyoriy. paidAt va receivedBy ozgarmaydi; auditda tahrir paytidagi rol yoziladi. Boshlangich tolov summasi ozgarsa downPayment ham yangilanadi. Rejadagi summa ham moslashtiriladi. Faqat tahrirlanayotgan tolov taqsimoti yangilanadi; boshqa tolovlar oylari saqlanadi. timingAtReceipt saqlanadi. Simple receipts need amount + forMonth (+ method on actual payment); allocationMode is optional and defaults to selected_month. manual: allocations [{month,amount}], exact sum. selected_month: forMonth, with overflowDirection forward/backward only when amount exceeds that month capacity. Selected month first, then the chosen direction only. Invalid capacity returns 409 DIRECTION_CAPACITY_EXCEEDED or MONTH_CAPACITY_EXCEEDED without accepting money. Other receipts remain fixed. Use GET /customers/{mijoz_id}/payment-schedule before entry; ?paymentId=... exposes capacity excluding only that owned receipt during edit.",
         "security": [
           {
             "bearerAuth": []
@@ -5305,7 +5561,7 @@
             "description": "Reja allaqachon ochiq yoki boshqa yig'uvchiga tegishli"
           }
         },
-        "description": "Yiguvchi hudud va sana boyicha oz rejasini ochadi. Bir xodimda bir hudud va sana uchun bitta reja. Boshqa xodimlar shu hudud va kunda alohida reja ochadi. Bir xodim bir nechta hududni rejalashtirishi mumkin. date berilmasa bugun (Asia/Tashkent). Yopiq reja qayta ochilsa oldingi tolovlar saqlanadi, openedAt yangilanadi."
+        "description": "Yiguvchi hudud va sana boyicha oz rejasini ochadi. Bir xodimda bir hudud va sana uchun bitta reja. Boshqa xodimlar shu hudud va kunda alohida reja ochadi. Bir xodim bir nechta hududni rejalashtirishi mumkin. date berilmasa bugun (Asia/Tashkent). Yopiq reja qayta ochilsa oldingi tolovlar saqlanadi, openedAt yangilanadi. Successful opening or reopening notifies organization boss through GET /notifications/daily-plans. Duplicate rejected attempts create no notification."
       },
       "get": {
         "tags": [
@@ -5479,7 +5735,7 @@
           "Collections"
         ],
         "summary": "Kunlik reja orqali mijoz to'lovini yozish",
-        "description": "Moslik uchun saqlangan tolov yoli. URLdagi planId tolovni majburan biriktirmaydi. Backend qabul qilgan xodim, mijoz hududi, paidAt sanasi va ochiq rejani ozi tekshiradi. Mos reja bolsa biriktiriladi, bolmasa oddiy yoziladi. Yopiq yoki boshqa xodim rejasi tolovni bloklamaydi. Oddiy endpoint bilan bir xil Idempotency-Key va body takror tolov yaratmaydi. allocationMode is mandatory for new installment receipts. manual: allocations [{month,amount}], exact sum. selected_month: forMonth + overflowDirection forward/backward. Selected month first, then the chosen direction only. Invalid capacity returns 409 DIRECTION_CAPACITY_EXCEEDED or MONTH_CAPACITY_EXCEEDED without accepting money. Other receipts remain fixed. Use GET /customers/{mijoz_id}/payment-schedule before entry; ?paymentId=... exposes capacity excluding only that owned receipt during edit.",
+        "description": "Moslik uchun saqlangan tolov yoli. URLdagi planId tolovni majburan biriktirmaydi. Backend qabul qilgan xodim, mijoz hududi, paidAt sanasi va ochiq rejani ozi tekshiradi. Mos reja bolsa biriktiriladi, bolmasa oddiy yoziladi. Yopiq yoki boshqa xodim rejasi tolovni bloklamaydi. Oddiy endpoint bilan bir xil Idempotency-Key va body takror tolov yaratmaydi. Simple receipts need amount + forMonth (+ method on actual payment); allocationMode is optional and defaults to selected_month. manual: allocations [{month,amount}], exact sum. selected_month: forMonth, with overflowDirection forward/backward only when amount exceeds that month capacity. Selected month first, then the chosen direction only. Invalid capacity returns 409 DIRECTION_CAPACITY_EXCEEDED or MONTH_CAPACITY_EXCEEDED without accepting money. Other receipts remain fixed. Use GET /customers/{mijoz_id}/payment-schedule before entry; ?paymentId=... exposes capacity excluding only that owned receipt during edit. Use POST /customers/{mijoz_id}/payments/preview to display distribution before confirmation. Actual payment without direction and with excess returns 409 DIRECTION_REQUIRED plus allocationDetails; nothing is saved.",
         "security": [
           {
             "bearerAuth": []
@@ -5605,7 +5861,7 @@
             "description": "Reja ochildi"
           }
         },
-        "description": "Faqat reja egasi va shu kuni. Oldingi tolovlar saqlanadi, openedAt yangilanadi. Oldin yoki yopiq davrda olingan pullar qayta biriktirilmaydi."
+        "description": "Faqat reja egasi va shu kuni. Oldingi tolovlar saqlanadi, openedAt yangilanadi. Oldin yoki yopiq davrda olingan pullar qayta biriktirilmaydi. Successful opening or reopening notifies organization boss through GET /notifications/daily-plans. Duplicate rejected attempts create no notification."
       }
     },
     "/payments/{paymentId}/void-requests": {
@@ -6649,6 +6905,270 @@
       }
     },
     "schemas": {
+    "PaymentPreviewRequest": {
+      "type": "object",
+      "properties": {
+        "amount": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "forMonth": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{3}-(0[1-9]|1[0-2])$",
+          "description": "Required only for selected_month, must belong to customer contract"
+        },
+        "overflowDirection": {
+          "type": "string",
+          "enum": [
+            "forward",
+            "backward"
+          ],
+          "description": "Only needed when amount exceeds selected month remaining debt. Omit for a simple month-only receipt. No direction is selected implicitly.",
+          "nullable": true
+        },
+        "allocationMode": {
+          "type": "string",
+          "enum": [
+            "manual",
+            "selected_month"
+          ],
+          "description": "Optional for ordinary selected-month entry; defaults to selected_month when forMonth supplied. Required for manual."
+        },
+        "allocations": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 120,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "month",
+              "amount"
+            ],
+            "properties": {
+              "month": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{3}-(0[1-9]|1[0-2])$"
+              },
+              "amount": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          },
+          "description": "Required only for manual. Unique months, positive integer amounts, sum equals receipt amount, each amount within remaining month capacity."
+        },
+        "paymentId": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{24}$"
+        }
+      },
+      "required": [
+        "amount"
+      ],
+      "additionalProperties": false,
+      "description": "No method field; preview computes allocation only and writes nothing. Optional paymentId releases only this owned active installment receipt for editing."
+    },
+    "PaymentPreviewResponse": {
+      "type": "object",
+      "properties": {
+        "mijoz_id": {
+          "type": "integer"
+        },
+        "paymentId": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{24}$",
+          "nullable": true
+        },
+        "amount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "allocationMode": {
+          "type": "string",
+          "enum": [
+            "manual",
+            "selected_month"
+          ]
+        },
+        "forMonth": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{3}-(0[1-9]|1[0-2])$",
+          "description": "Required only for selected_month, must belong to customer contract",
+          "nullable": true
+        },
+        "overflowDirection": {
+          "type": "string",
+          "enum": [
+            "forward",
+            "backward"
+          ],
+          "description": "Only needed when amount exceeds selected month remaining debt. Omit for a simple month-only receipt. No direction is selected implicitly.",
+          "nullable": true
+        },
+        "canSubmit": {
+          "type": "boolean"
+        },
+        "requiresDirection": {
+          "type": "boolean"
+        },
+        "allocations": {
+          "type": "array",
+          "description": "Accepted month allocations. Other receipts edits and voids do not move these allocations. Voided receipts return []. No money is stored without a month allocation for new installment receipts.",
+          "items": {
+            "type": "object",
+            "required": [
+              "month",
+              "amount"
+            ],
+            "properties": {
+              "month": {
+                "type": "string",
+                "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"
+              },
+              "amount": {
+                "type": "integer"
+              }
+            }
+          }
+        },
+        "selectedMonthRemaining": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "excessAmount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "availableDirections": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "direction": {
+                "type": "string",
+                "enum": [
+                  "forward",
+                  "backward"
+                ]
+              },
+              "availableAmount": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "canAllocateWholePayment": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      }
+    },
+    "DailyPlanNotification": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{24}$"
+        },
+        "eventId": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{24}$"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "daily_plan.opened",
+            "daily_plan.reopened"
+          ]
+        },
+        "planId": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{24}$"
+        },
+        "ownerId": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{24}$"
+        },
+        "regionId": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{24}$"
+        },
+        "regionName": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string",
+          "format": "date"
+        },
+        "actorId": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{24}$"
+        },
+        "actorName": {
+          "type": "string",
+          "nullable": true
+        },
+        "actorRole": {
+          "type": "string"
+        },
+        "openedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "message": {
+          "type": "string"
+        },
+        "planUrl": {
+          "type": "string"
+        },
+        "recipientRole": {
+          "type": "string",
+          "enum": [
+            "org_admin"
+          ]
+        },
+        "is_read": {
+          "type": "boolean"
+        },
+        "readAt": {
+          "type": "string",
+          "format": "date-time",
+          "nullable": true
+        }
+      }
+    },
+    "DailyPlanNotifications": {
+      "type": "object",
+      "properties": {
+        "notifications": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/DailyPlanNotification"
+          }
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unreadCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
     "CustomerPaymentSchedule": {
       "type": "object",
       "properties": {
@@ -9239,8 +9759,7 @@
         "type": "object",
         "required": [
           "amount",
-          "method",
-          "allocationMode"
+          "method"
         ],
         "properties": {
           "amount": {
@@ -9279,7 +9798,8 @@
             "enum": [
               "manual",
               "selected_month"
-            ]
+            ],
+            "description": "Optional for ordinary selected-month entry; defaults to selected_month when forMonth supplied. Required for manual."
           },
           "overflowDirection": {
             "type": "string",
@@ -9287,7 +9807,8 @@
               "forward",
               "backward"
             ],
-            "description": "Required only for selected_month. Selected month first, then forward or nearest previous month. Opposite direction never used."
+            "description": "Only needed when amount exceeds selected month remaining debt. Omit for a simple month-only receipt. No direction is selected implicitly.",
+            "nullable": true
           },
           "allocations": {
             "type": "array",
@@ -9344,9 +9865,7 @@
           },
           {
             "required": [
-              "allocationMode",
-              "forMonth",
-              "overflowDirection"
+              "forMonth"
             ],
             "properties": {
               "allocationMode": {
@@ -9420,7 +9939,8 @@
               "forward",
               "backward"
             ],
-            "description": "Required only for selected_month. Selected month first, then forward or nearest previous month. Opposite direction never used."
+            "description": "Only needed when amount exceeds selected month remaining debt. Omit for a simple month-only receipt. No direction is selected implicitly.",
+            "nullable": true
           },
           "allocations": {
             "type": "array",
@@ -9447,7 +9967,7 @@
             "description": "Required only for manual. Unique months, positive integer amounts, sum equals receipt amount, each amount within remaining month capacity."
           }
         },
-        "description": "Only this receipt may be reallocated; other receipts remain fixed. Manual/legacy amount edits require an explicit new allocation request. Selected-month amount-only edits reuse that receipts month and direction. Allocation changes must contain the complete manual or selected_month request. Initial receipts cannot have month selection. Metadata-only edits may omit allocation fields. Conflicts return 409 and roll back all changes."
+        "description": "Only this receipt may be reallocated; other receipts remain fixed. Manual/legacy amount edits require an explicit new allocation request. Selected-month amount-only edits reuse that receipts month and direction. Allocation changes must contain the complete manual or selected_month request. Initial receipts cannot have month selection. Metadata-only edits may omit allocation fields. Conflicts return 409 and roll back all changes. A selected-month receipt with null direction requests an explicit direction if the edited amount exceeds its month capacity. A month change may omit allocationMode; manual requests still require it."
       },
       "UpdatePaymentResponse": {
         "type": "object", "required": ["payment", "customer", "audit"],

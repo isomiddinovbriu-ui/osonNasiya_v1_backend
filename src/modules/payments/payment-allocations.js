@@ -93,11 +93,12 @@ function parseAllocationRequest(body) {
     return { allocationMode: 'manual', forMonth: null, overflowDirection: null,
       allocations: body.allocations.map(({ month, amount }) => ({ month, amount })).sort((a, b) => a.month.localeCompare(b.month)) };
   }
-  if (body?.allocationMode !== 'selected_month' || typeof body.forMonth !== 'string' ||
-      !/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(body.forMonth) || !['forward', 'backward'].includes(body.overflowDirection) || body.allocations !== undefined) {
+  if (!body || body.allocationMode !== undefined && body.allocationMode !== 'selected_month' || typeof body.forMonth !== 'string' ||
+      !/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(body.forMonth) ||
+      body.overflowDirection != null && !['forward', 'backward'].includes(body.overflowDirection) || body.allocations !== undefined) {
     throw allocationError('Oylar taqsimotini yoki oy va yo‘nalishni tanlang.', 'ALLOCATION_REQUIRED', 400);
   }
-  return { allocationMode: 'selected_month', forMonth: body.forMonth, overflowDirection: body.overflowDirection };
+  return { allocationMode: 'selected_month', forMonth: body.forMonth, overflowDirection: body.overflowDirection ?? null };
 }
 
 function planPaymentAllocation(customer, rows, payment, request) {
@@ -115,6 +116,21 @@ function planPaymentAllocation(customer, rows, payment, request) {
     }
   } else {
     if (!remaining.has(request.forMonth)) throw allocationError('Tanlangan oy shartnomada yo‘q.', 'INVALID_PAYMENT_MONTH', 400);
+    const totalRemaining = [...remaining.values()].reduce((sum, amount) => sum + amount, 0);
+    if (payment.amount > totalRemaining) throw allocationError('To‘lov jami qolgan qarzdan katta.', 'PAYMENT_AMOUNT_EXCEEDED');
+    if (!request.overflowDirection) {
+      const selectedMonthRemaining = remaining.get(request.forMonth);
+      if (payment.amount <= selectedMonthRemaining) return { ...request,
+        allocations: [{ month: request.forMonth, amount: payment.amount }], allocationVersion: 2 };
+      const error = allocationError('Ortiqcha pulni oldingi yoki keyingi oylarga yozishni tanlang.', 'DIRECTION_REQUIRED');
+      error.allocationDetails = { selectedMonthRemaining, excessAmount: payment.amount - selectedMonthRemaining,
+        availableDirections: ['forward', 'backward'].map((direction) => {
+          const availableAmount = [...remaining.entries()].filter(([month]) => direction === 'forward' ? month >= request.forMonth : month <= request.forMonth)
+            .reduce((sum, [, amount]) => sum + amount, 0);
+          return { direction, availableAmount, canAllocateWholePayment: availableAmount >= payment.amount };
+        }) };
+      throw error;
+    }
     const months = [...remaining.keys()].filter((month) => request.overflowDirection === 'forward' ? month >= request.forMonth : month <= request.forMonth);
     if (request.overflowDirection === 'backward') months.reverse();
     let left = payment.amount;

@@ -37,7 +37,19 @@ Eski `seed:demo`, `seed:catalog`, `seed:regions` buyruqlari yangi tashkilot mode
 
 ### To‘lov oylarini xodim tanlashi
 
-Yangi `installment` to‘lovlarda `allocationMode` majburiy. Bu oddiy, shaxsiy reja va boshliq rejasi to‘lov API-larining barchasiga tegishli. Frontend yangilanmasdan eski `{amount, method}` so‘rovlari endi `400 ALLOCATION_REQUIRED` oladi. Boshlang‘ich `downPayment` oylik jadvaldan alohida; unga oy tanlanmaydi.
+Oddiy `installment` to‘lovda `amount`, `method`, `forMonth` yetarli. `allocationMode` yuborilmasa `selected_month` deb olinadi. Summa tanlangan oyning qoldig‘iga sig‘sa yo‘nalish so‘ralmaydi. Faqat ortiqcha pul bo‘lsa `overflowDirection` tanlanadi. Qo‘lda taqsimlash uchun `allocationMode: "manual"` alohida variant bo‘lib qoladi. Bu oddiy, shaxsiy reja va boshliq rejasi to‘lov API-larining barchasiga tegishli. `{amount, method}` ning o‘zi yetarli emas: oy yoki qo‘lda taqsimot kerak. Boshlang‘ich `downPayment` oylik jadvaldan alohida; unga oy tanlanmaydi.
+
+Frontenddagi asosiy jarayon: oy → summa → taqsimot ko‘rinishi → tasdiqlash. Tasdiqlashdan oldin `POST /customers/:mijoz_id/payments/preview` chaqiriladi. Bu endpoint pul, xabar, audit yoki balans yozmaydi. Oddiy body:
+
+```json
+{ "amount": 800000, "forMonth": "2026-03" }
+```
+
+Oyga sig‘sa `{canSubmit:true, requiresDirection:false, allocations:[{month:"2026-03",amount:800000}], ...}` qaytadi. Ortiqcha bo‘lsa HTTP 200 bilan `canSubmit:false`, `requiresDirection:true`, `selectedMonthRemaining`, `excessAmount`, `availableDirections` qaytadi. Har yo‘nalishda `direction`, `availableAmount` (tanlangan oy bilan birga shu tomondagi jami qoldiq), `canAllocateWholePayment` bor. Frontend faqat shu holatda oldinga/orqaga tanlovini ko‘rsatadi va tanlangan `overflowDirection` bilan preview-ni qayta oladi. Muvaffaqiyatli preview javobidagi `allocations` xodimga ko‘rsatiladi; u tasdiqlagach asl to‘lov API-siga bir xil oy/summa/yo‘nalish va odatdagi `method` yuboriladi. Backend so‘nggi qoldiqni yana tekshiradi: preview pulni yoki qarzni band qilmaydi.
+
+Preview body-si: `amount` majburiy; oddiy holatda `forMonth`; ortiqchada `overflowDirection`; qo‘lda `allocationMode:"manual"` va `allocations`. Tahrir preview-sida bodyga ixtiyoriy `paymentId` beriladi, faqat o‘z faol oylik to‘lovi yoki boshliq ko‘radi. `method` preview body-siga yuborilmaydi, faqat haqiqiy to‘lovda kerak. Javobning umumiy keylari: `mijoz_id`, `paymentId`, `amount`, `allocationMode`, `forMonth`, `overflowDirection`, `canSubmit`, `requiresDirection`, `allocations`. Yo‘nalish talab etilganda yuqoridagi qo‘shimcha qoldiq/ortiqcha/variant maydonlari ham qaytadi. Jami qarzdan katta summa `409 PAYMENT_AMOUNT_EXCEEDED` bilan rad etiladi.
+
+Haqiqiy to‘lovga ortiqcha summa yo‘nalishsiz yuborilsa, `409 DIRECTION_REQUIRED` va `allocationDetails` (`selectedMonthRemaining`, `excessAmount`, `availableDirections`) qaytadi; pul saqlanmaydi. Yo‘nalishsiz oddiy to‘lovning javobida `overflowDirection:null`. Keyin summa tahrirda oydan oshirilsa, yo‘nalish yana so‘raladi; u o‘zboshimchalik bilan tanlanmaydi.
 
 Avval `GET /customers/:mijoz_id/payment-schedule` bilan jadval olinadi. Javob: `mijoz_id`, `timezone`, `asOfDate`, `excludedPaymentId`, `remainingBalance`, `availableAmount`, `months`. Har oy: `month`, `dueDate`, `scheduledAmount`, `paidAmount`, `remainingAmount`, `status: paid|partial|unpaid`, `isOverdue`. Shartnomadagi barcha oylar, shu jumladan kelajak oylar qaytadi. Tahrir oldidan `?paymentId=<id>` yuborilsa, faqat shu faol to‘lov summasi vaqtincha hisobdan chiqarilib, qayta taqsimlash mumkin bo‘lgan qoldiqlar ko‘rsatiladi; bazaga yozilmaydi. Buni to‘lov egasi yoki boshliq ko‘radi. Boshqa ish rolidagi xodim ham faqat o‘z to‘lovini tahrirlash jadvalini olishi mumkin.
 
@@ -79,6 +91,14 @@ Xatolar: `ALLOCATION_REQUIRED`, `INVALID_ALLOCATION`, `ALLOCATION_SUM_MISMATCH` 
 Eski yozuvlar server ishga tushganda mavjud eski qoida asosida bir marta taqsimlanib, `allocationVersion: 2` bilan saqlanadi. Yangi xodim tanlovlari qayta ishga tushishda o‘zgarmaydi. Bu ichki versiya; frontend yubormaydi. Eski `forMonth` metadata-si xodimning yangi tanlovi sifatida talqin qilinmaydi. Qarzdorlik, mijoz tafsiloti, oylik bildirishnoma va dashboardlar saqlangan oylar bo‘yicha hisoblaydi: kelajak oy to‘lansa oldingi qarz yashirilmaydi. `paidAt` pulning haqiqiy tushum sanasi bo‘lib qoladi. Test: `npm run test:payment-selection`.
 
 ### Kunlik reja va avtomatik to'lov biriktirish
+
+Xodim yangi shaxsiy reja ochganda `daily_plan.opened`, yopilgan rejani qayta ochganda `daily_plan.reopened` xabari shu tashkilot boshlig‘iga yaratiladi. Qayta ochishning ikkala yo‘li (`POST /daily-plans` va `POST /daily-plans/:id/reopen`) xabar beradi. Allaqachon ochiq rejani qayta ochishga muvaffaqiyatsiz urinish xabar yaratmaydi. Xodim yopishi yoki avtomatik kun yopilishi ushbu yangi xabar turini yaratmaydi.
+
+Boshliq uchun ro‘yxat: `GET /notifications/daily-plans`. Ixtiyoriy filtrlar: `date` (reja bajariladigan kun, ochilgan kun emas), `regionId`, `ownerId` (reja ochgan xodim), `is_read`, `page` (1), `limit` (20, maksimal 100). Javob `{notifications,total,unreadCount,page,limit}`. `unreadCount` barcha filtrlar bo‘yicha emas, boshliqdagi jami o‘qilmagan reja xabarlari soni. Xabarlar yangisidan tartiblanadi.
+
+Har xabarda `id`, `eventId`, `type`, `planId`, `ownerId`, `regionId`, `regionName`, `date`, `actorId`, `actorName`, `actorRole`, `openedAt`, `createdAt`, `message`, `planUrl`, `recipientRole`, `is_read`, `readAt` bor. `planUrl` — `/daily-plans/<id>`; `date` — reja sanasi; `openedAt`/`createdAt` — shu ochish/qayta ochish vaqti. Kelajak kuniga reja ochish xabari ham darhol yaratiladi. Matn va nomlar hodisa paytidagi holatda saqlanadi; takror ochish oldingi xabarni yoki uning o‘qilganligini o‘zgartirmaydi.
+
+O‘qildi qilish: `PATCH /notifications/daily-plans/:id/read` → `{notification}`, `PATCH /notifications/daily-plans/read-all` → `{markedCount}`. Xabarlar faqat qabul qiluvchi boshliqqa tegishli, xodim va `super_admin` bu shaxsiy ro‘yxatga kira olmaydi. Mavjud reja tafsiloti boshliqning amaldagi vakolatlari bilan ochiladi. Eski rejalar uchun orqaga qarab xabar yaratilmaydi. `daily_plan_notifications` kolleksiyasi va indekslari server ishga tushganda yaratiladi. Test: `npm run test:daily-plan-notifications`.
 
 Reja `tashkilot + xodim + hudud + sana` bo'yicha yuritiladi. Bitta hududga bir kunda bir nechta xodim alohida reja ochadi; bitta xodim bir nechta hududga reja ochishi mumkin. Bir xodimning ayni hudud va sanadagi ikkinchi ochiq rejasi `409` qaytaradi. Yopilgan o'z rejasini shu kuni qayta ochsa, oldingi to'lovlar saqlanadi va `openedAt` yangilanadi.
 
@@ -221,7 +241,7 @@ To‘lovlar alohida `payments` collectionda saqlanadi. Har bir yozuvda `customer
 
 `termMonths` kelishilgan muddatni bildiradi, ammo to‘lov summasi yoki sanasiga qattiq cheklov qo‘ymaydi. Masalan, 1 200 000 so‘m qarz va 12 oy muddatda birinchi oy 300 000, ikkinchi oy 0, uchinchi oy 50 000 so‘m to‘lash mumkin: faqat haqiqiy to‘lovlar `payments`ga yoziladi va qoldiq 850 000 so‘m bo‘ladi. 12 oydan keyin ham qoldiqni to‘lash mumkin. Har bir kiritilgan summa musbat butun so‘m bo‘lishi va qolgan qarzdan oshmasligi kerak; oxirgi to‘lov istalgancha kichik bo‘lishi mumkin.
 
-Keyingi tolovda allocationMode majburiy: manual (allocations) yoki selected_month (forMonth va overflowDirection). GET /customers?paymentMonth=2026-04 saqlangan allocations.month boyicha filtrlaydi. Eski forMonth metadata-si yangi tanlov sifatida ishlatilmaydi.
+Oddiy keyingi tolovda amount, method va forMonth yuboriladi. allocationMode ixtiyoriy; overflowDirection faqat ortiqcha pul bolsa kerak. Qolda taqsimlashda allocationMode: manual va allocations yuboriladi. GET /customers?paymentMonth=2026-04 saqlangan allocations.month boyicha filtrlaydi. Eski forMonth metadata-si yangi tanlov sifatida ishlatilmaydi.
 
 Tolov yozish uchun `POST /customers/{mijoz_id}/payments` ishlatiladi. Backend mos ochiq rejani ozi topadi. Eski `POST /daily-plans/{planId}/customers/{mijoz_id}/payments` ham shu avtomatik qoida bilan ishlaydi; URLdagi ID reja tanlashni majburlamaydi. Bodyga dailyPlanId yuborilmaydi. Ikkala yolda bir xil Idempotency-Key va body bitta tolovni takror yozmaydi.
 
