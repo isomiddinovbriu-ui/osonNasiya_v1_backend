@@ -33,13 +33,14 @@ function registerSellerSalesRoutes(app, { authenticate, customers, logger, now }
         { $facet: {
           count: [{ $count: 'total' }],
           sales: [{ $sort: { createdAt: -1, _id: -1 } }, { $skip: (Number(page) - 1) * Number(limit) },
-            { $limit: Number(limit) }, { $project: { _id: 1, name: 1, productName: 1, groupId: 1,
+            { $limit: Number(limit) }, { $project: { _id: 1, mijoz_id: 1, name: 1, productName: 1, groupId: 1,
               totalPrice: 1, downPayment: 1, saleDownPayment: 1, createdAt: 1 } }],
         } },
       ]).toArray();
       res.set('Cache-Control', 'no-store');
       return res.json({ sales: (data?.sales ?? []).map((row) => ({
-        customerId: String(row._id), customerName: row.name, productName: row.productName ?? null,
+        customerId: String(row._id), mijoz_id: row.mijoz_id ?? null,
+        customerName: row.name, productName: row.productName ?? null,
         groupId: row.groupId?.toString() ?? null, totalPrice: row.totalPrice,
         downPayment: row.saleDownPayment ?? row.downPayment ?? 0, saleDate: localDate(row.createdAt),
       })), meta: { total: data?.count[0]?.total ?? 0, page: Number(page), limit: Number(limit) } });

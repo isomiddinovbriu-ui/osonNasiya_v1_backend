@@ -397,7 +397,8 @@
           "200": { "description": "Savdolar ro‘yxati", "content": { "application/json": { "schema": {
             "type": "object", "properties": {
               "sales": { "type": "array", "items": { "type": "object", "properties": {
-                "customerId": { "type": "string" }, "customerName": { "type": "string" },
+                "customerId": { "type": "string" }, "mijoz_id": { "type": "integer", "nullable": true },
+                "customerName": { "type": "string" },
                 "productName": { "type": "string", "nullable": true }, "groupId": { "type": "string", "nullable": true },
                 "totalPrice": { "type": "integer" }, "downPayment": { "type": "integer" },
                 "saleDate": { "type": "string", "format": "date" }
