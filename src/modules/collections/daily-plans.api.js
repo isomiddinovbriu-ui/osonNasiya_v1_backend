@@ -1,6 +1,8 @@
 const { hasRole, hasAnyRole } = require('../../constants/roles');
 const { ObjectId } = require('mongodb');
 const { localDate, validDate } = require('../reports/reports.service');
+const { withRollback } = require('../customers/rollback');
+const { notifyDailyPlanOpened } = require('../notifications/daily-plan-notifications.service');
 
 function publicPlan(plan, today) {
   return {
@@ -23,7 +25,20 @@ async function closeExpiredPlans(dailyPlans, nowDate) {
   );
 }
 
-function registerDailyPlanRoutes(app, { authenticate, dailyPlans, regions, customers, logger, now }) {
+function registerDailyPlanRoutes(app, { authenticate, dailyPlans, regions, customers, users, dailyPlanNotifications, logger, now }) {
+  const notificationDeps = { users, dailyPlanNotifications };
+  async function reopenPlan(current, region, actor, openedAt) {
+    let reopened;
+    await withRollback(async (step) => {
+      // Write notifications first and open with one final conditional write.
+      // A failure cannot roll back a plan after it has begun receiving money.
+      await notifyDailyPlanOpened(notificationDeps, step, { ...current, openedAt }, region, actor, true);
+      reopened = await dailyPlans.findOneAndUpdate({ _id: current._id, ownerId: actor._id, date: current.date, status: 'closed' },
+        { $set: { status: 'open', openedAt, closedAt: null, closeReason: null } }, { returnDocument: 'after' });
+      if (!reopened) throw Object.assign(new Error('Reja allaqachon ochilgan.'), { status: 409 });
+    }, logger);
+    return reopened;
+  }
   app.post('/daily-plans', authenticate, async (req, res) => {
     const actor = res.locals.currentUser;
     if (!hasRole(actor, 'yiguvchi')) return res.status(403).json({ message: 'Rejani faqat yig‘uvchi ochadi.' });
@@ -38,7 +53,8 @@ function registerDailyPlanRoutes(app, { authenticate, dailyPlans, regions, custo
     if (date < localDate(nowDate)) return res.status(400).json({ message: 'O‘tgan kun uchun reja ochib bo‘lmaydi.' });
     try {
       const regionId = new ObjectId(body.regionId);
-      if (!await regions.findOne({ _id: regionId })) return res.status(404).json({ message: 'Hudud topilmadi.' });
+      const region = await regions.findOne({ _id: regionId });
+      if (!region) return res.status(404).json({ message: 'Hudud topilmadi.' });
       async function useExisting(existing) {
         if (!existing.ownerId.equals(actor._id)) {
           return res.status(409).json({ message: 'Bu hudud uchun shu kunda boshqa yig‘uvchining rejasi mavjud.' });
@@ -46,21 +62,19 @@ function registerDailyPlanRoutes(app, { authenticate, dailyPlans, regions, custo
         if (existing.status !== 'closed') {
           return res.status(409).json({ message: 'Bu hudud uchun shu kunda reja allaqachon ochilgan.' });
         }
-        const reopened = await dailyPlans.findOneAndUpdate(
-          { _id: existing._id, ownerId: actor._id, date, status: 'closed' },
-          { $set: { status: 'open', openedAt: nowDate, closedAt: null, closeReason: null } },
-          { returnDocument: 'after' },
-        );
-        if (!reopened) return res.status(409).json({ message: 'Reja allaqachon ochilgan.' });
+        const reopened = await reopenPlan(existing, region, actor, nowDate);
         return res.json({ plan: publicPlan(reopened, localDate(nowDate)) });
       }
       const existing = await dailyPlans.findOne({ ownerId: actor._id, regionId, date });
       if (existing) return await useExisting(existing);
-      const plan = { regionId, ownerId: actor._id, date, status: 'open', createdAt: nowDate, openedAt: nowDate,
+      const plan = { _id: new ObjectId(), regionId, ownerId: actor._id, date, status: 'open', createdAt: nowDate, openedAt: nowDate,
         closedAt: null, paymentCount: 0, totalAmount: 0, payments: [] };
       let result;
       try {
-        result = await dailyPlans.insertOne(plan);
+        await withRollback(async (step) => {
+          await notifyDailyPlanOpened(notificationDeps, step, plan, region, actor, false);
+          result = await dailyPlans.insertOne(plan);
+        }, logger);
       } catch (error) {
         if (error.code !== 11000) throw error;
         const concurrent = await dailyPlans.findOne({ ownerId: actor._id, regionId, date });
@@ -69,6 +83,7 @@ function registerDailyPlanRoutes(app, { authenticate, dailyPlans, regions, custo
       }
       return res.status(201).json({ plan: publicPlan({ ...plan, _id: result.insertedId }, localDate(nowDate)) });
     } catch (error) {
+      if (error.status) return res.status(error.status).json({ message: error.message });
       logger.error('Kunlik reja yaratishda xatolik:', error);
       return res.status(500).json({ message: 'Serverda xatolik yuz berdi.' });
     }
@@ -168,11 +183,18 @@ function registerDailyPlanRoutes(app, { authenticate, dailyPlans, regions, custo
         const expected = action === 'close' ? 'open' : 'closed';
         const status = action === 'close' ? 'closed' : 'open';
         const update = action === 'close' ? { status, closedAt: nowDate, closeReason: 'manual' } : { status, openedAt: nowDate, closedAt: null, closeReason: null };
-        const plan = await dailyPlans.findOneAndUpdate({ _id: current._id, ownerId: actor._id, date: today, status: expected },
+        let plan;
+        if (action === 'reopen') {
+          if (current.status !== 'closed') return res.status(409).json({ message: 'Reja allaqachon ochilgan.' });
+          const region = await regions.findOne({ _id: current.regionId });
+          if (!region) return res.status(404).json({ message: 'Hudud topilmadi.' });
+          plan = await reopenPlan(current, region, actor, nowDate);
+        } else plan = await dailyPlans.findOneAndUpdate({ _id: current._id, ownerId: actor._id, date: today, status: expected },
           { $set: update }, { returnDocument: 'after' });
         if (!plan) return res.status(409).json({ message: `Reja allaqachon ${expected === 'open' ? 'yopilgan' : 'ochilgan'}.` });
         return res.json({ plan: publicPlan(plan, today) });
       } catch (error) {
+        if (error.status) return res.status(error.status).json({ message: error.message });
         logger.error('Reja holatini o‘zgartirishda xatolik:', error);
         return res.status(500).json({ message: 'Serverda xatolik yuz berdi.' });
       }

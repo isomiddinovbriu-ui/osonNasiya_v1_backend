@@ -38,6 +38,7 @@ async function start() {
     const productNotifications = client.db().collection('product_notifications');
     const regionNotifications = client.db().collection('region_notifications');
     const customerNotifications = client.db().collection('customer_notifications');
+    const dailyPlanNotifications = client.db().collection('daily_plan_notifications');
     const dailyPlans = client.db().collection('daily_plans');
     const assignments = client.db().collection('assignments');
     const assignmentEvents = client.db().collection('assignment_events');
@@ -75,6 +76,9 @@ async function start() {
     await paymentRequests.createIndex({ actorId: 1, key: 1 }, { unique: true });
     await paymentVoidRequests.createIndex({ paymentId: 1 },
       { unique: true, partialFilterExpression: { status: 'pending' } });
+    await dailyPlanNotifications.createIndex({ organizationId: 1, recipientId: 1, createdAt: -1, _id: -1 });
+    await dailyPlanNotifications.createIndex({ organizationId: 1, recipientId: 1, date: 1, regionId: 1, ownerId: 1 });
+    await dailyPlanNotifications.createIndex({ organizationId: 1, eventId: 1, recipientId: 1 }, { unique: true });
     await dailyPlans.createIndex({ ownerId: 1, date: -1, regionId: 1 });
     await prepareDailyPlanIndexes(dailyPlans);
     await assignments.createIndex({ organizationId: 1, date: 1, status: 1, regionId: 1 });
@@ -128,6 +132,7 @@ async function start() {
       productNotifications,
       regionNotifications,
       customerNotifications,
+      dailyPlanNotifications,
       dailyPlans,
       assignments,
       assignmentEvents,
