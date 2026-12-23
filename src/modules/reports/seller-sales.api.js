@@ -2,7 +2,70 @@ const { ObjectId } = require('mongodb');
 const { hasRole } = require('../../constants/roles');
 const { localDate, validDate } = require('./reports.service');
 
-function registerSellerSalesRoutes(app, { authenticate, customers, logger, now }) {
+function registerSellerSalesRoutes(app, { authenticate, customers, users, logger, now }) {
+  app.get('/reports/sellers/statistics', authenticate, async (req, res) => {
+    const { date, from, to, sellerId } = req.query;
+    if (Object.keys(req.query).some((key) => !['date', 'from', 'to', 'sellerId'].includes(key)) ||
+        Object.values(req.query).some((value) => typeof value !== 'string') ||
+        [date, from, to].some((value) => value !== undefined && !validDate(value)) ||
+        sellerId !== undefined && !/^[a-f\d]{24}$/i.test(sellerId) ||
+        date !== undefined && (from !== undefined || to !== undefined) || from && to && from > to) {
+      return res.status(400).json({ message: 'Sana filtrlarini to‘g‘ri kiriting.' });
+    }
+    const today = localDate(new Date(now()));
+    const yesterday = localDate(new Date(new Date(`${today}T00:00:00+05:00`).getTime() - 1));
+    const selectedFrom = date ?? from ?? (to ? undefined : today);
+    const selectedTo = date ?? to ?? (from ? undefined : today);
+    if (selectedFrom && selectedTo &&
+        (new Date(`${selectedTo}T00:00:00+05:00`) - new Date(`${selectedFrom}T00:00:00+05:00`)) / 86400000 > 3660) {
+      return res.status(400).json({ message: 'Sana oralig‘i 3660 kundan oshmasligi kerak.' });
+    }
+    const bounds = (start, end) => ({
+      ...(start && { $gte: new Date(`${start}T00:00:00+05:00`) }),
+      ...(end && { $lt: new Date(new Date(`${end}T00:00:00+05:00`).getTime() + 86400000) }),
+    });
+    try {
+      const sellers = await users.find({ $or: [{ role: 'employee', roles: 'sotuvchi' }, { role: 'sotuvchi' }],
+        ...(sellerId && { _id: new ObjectId(sellerId) }) })
+        .project({ _id: 1, name: 1, organizationId: 1 }).sort({ name: 1, _id: 1 }).toArray();
+      const ids = sellers.map((seller) => seller._id);
+      async function totals(range) {
+        if (!ids.length) return new Map();
+        const rows = await customers.aggregate([
+          { $match: { createdBy: { $in: ids }, createdAt: range } },
+          { $group: { _id: '$createdBy', count: { $sum: 1 }, soldAmount: { $sum: '$totalPrice' },
+            downPaymentAmount: { $sum: { $ifNull: ['$saleDownPayment', '$downPayment'] } } } },
+        ]).toArray();
+        return new Map(rows.map((row) => [String(row._id), row]));
+      }
+      const [selected, todayTotals, yesterdayTotals] = await Promise.all([
+        totals(bounds(selectedFrom, selectedTo)), totals(bounds(today, today)), totals(bounds(yesterday, yesterday)),
+      ]);
+      const bucket = (map, id) => ({ count: map.get(id)?.count ?? 0,
+        soldAmount: map.get(id)?.soldAmount ?? 0,
+        downPaymentAmount: map.get(id)?.downPaymentAmount ?? 0 });
+      const rows = sellers.map((seller) => {
+        const id = String(seller._id);
+        return { sellerId: id, sellerName: seller.name ?? null,
+          organizationId: seller.organizationId?.toString() ?? null,
+          selected: bucket(selected, id), today: bucket(todayTotals, id), yesterday: bucket(yesterdayTotals, id) };
+      });
+      const grandTotal = (key) => rows.reduce((sum, seller) => ({ count: sum.count + seller[key].count,
+        soldAmount: sum.soldAmount + seller[key].soldAmount,
+        downPaymentAmount: sum.downPaymentAmount + seller[key].downPaymentAmount }),
+      { count: 0, soldAmount: 0, downPaymentAmount: 0 });
+      res.set('Cache-Control', 'no-store');
+      return res.json({ timezone: 'Asia/Tashkent', date: date ?? null, from: selectedFrom ?? null, to: selectedTo ?? null,
+        sellerId: sellerId?.toLowerCase() ?? null,
+        todayDate: today, yesterdayDate: yesterday, sellers: rows,
+        meta: { sellerCount: rows.length, selected: grandTotal('selected'), today: grandTotal('today'),
+          yesterday: grandTotal('yesterday') } });
+    } catch (error) {
+      logger.error('Sotuvchilar statistikasi xatoligi:', error);
+      return res.status(500).json({ message: 'Serverda xatolik yuz berdi.' });
+    }
+  });
+
   app.get('/reports/my-sales/list', authenticate, async (req, res) => {
     const actor = res.locals.currentUser;
     if (!hasRole(actor, 'sotuvchi')) return res.status(403).json({ message: 'Bu ro‘yxat sotuvchi uchun.' });

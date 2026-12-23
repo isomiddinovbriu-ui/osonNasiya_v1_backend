@@ -413,6 +413,49 @@
         }
       }
     },
+    "/reports/sellers/statistics": {
+      "get": {
+        "tags": ["Reports"],
+        "summary": "Tashkilot sotuvchilarining umumiy statistikasi",
+        "description": "Barcha autentifikatsiyadan o‘tgan faol ish rollari ko‘ra oladi. Oddiy foydalanuvchi faqat o‘z tashkilotidagi sotuvchilarni ko‘radi. Super admin barcha tashkilotlarni ko‘radi yoki X-Organization-Id bilan bittasini tanlaydi. sellerId berilsa shu doiradagi bitta sotuvchi olinadi; topilmasa bo‘sh sellers va nol meta qaytadi. Savdosi bo‘lmagan sotuvchilar ham qaytadi. selected so‘ralgan sana yoki oraliq, today va yesterday esa Asia/Tashkent kunlari. Sana berilmasa selected bugunni anglatadi. Summalar savdo totalPrice va yaratilish paytidagi boshlang‘ich to‘lovdan olinadi. Mijoz ma’lumotlari qaytmaydi.",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "date", "in": "query", "schema": { "type": "string", "format": "date" } },
+          { "name": "from", "in": "query", "schema": { "type": "string", "format": "date" } },
+          { "name": "to", "in": "query", "schema": { "type": "string", "format": "date" } },
+          { "name": "sellerId", "in": "query", "schema": { "type": "string", "pattern": "^[a-fA-F0-9]{24}$" } },
+          { "$ref": "#/components/parameters/SuperAdminOrganization" }
+        ],
+        "responses": {
+          "200": { "description": "Sotuvchilar va jami ko‘rsatkichlar", "content": { "application/json": { "schema": {
+            "type": "object", "properties": {
+              "timezone": { "type": "string", "example": "Asia/Tashkent" },
+              "date": { "type": "string", "nullable": true },
+              "from": { "type": "string", "nullable": true },
+              "to": { "type": "string", "nullable": true },
+              "sellerId": { "type": "string", "nullable": true },
+              "todayDate": { "type": "string", "format": "date" },
+              "yesterdayDate": { "type": "string", "format": "date" },
+              "sellers": { "type": "array", "items": { "type": "object", "properties": {
+                "sellerId": { "type": "string" }, "sellerName": { "type": "string", "nullable": true },
+                "organizationId": { "type": "string", "nullable": true },
+                "selected": { "$ref": "#/components/schemas/SellerCountTotals" },
+                "today": { "$ref": "#/components/schemas/SellerCountTotals" },
+                "yesterday": { "$ref": "#/components/schemas/SellerCountTotals" }
+              } } },
+              "meta": { "type": "object", "properties": {
+                "sellerCount": { "type": "integer" },
+                "selected": { "$ref": "#/components/schemas/SellerCountTotals" },
+                "today": { "$ref": "#/components/schemas/SellerCountTotals" },
+                "yesterday": { "$ref": "#/components/schemas/SellerCountTotals" }
+              } }
+            }
+          } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
     "/reports/my-sales": {
       "get": {
         "tags": [
@@ -7366,6 +7409,14 @@
           "type": "string",
           "format": "date"
         }
+      }
+    },
+    "SellerCountTotals": {
+      "type": "object",
+      "properties": {
+        "count": { "type": "integer", "minimum": 0 },
+        "soldAmount": { "type": "integer", "minimum": 0 },
+        "downPaymentAmount": { "type": "integer", "minimum": 0 }
       }
     },
     "SellerSalesSummary": {
