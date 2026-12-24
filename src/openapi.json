@@ -8784,7 +8784,7 @@
           },
           "unplannedAmount": {
             "type": "integer",
-            "description": "amount ichidagi rejadan tashqari faol tushum"
+            "description": "Rejaga bog'lanmagan faol installment to'lovlari summasi; boshlang'ich (initial) to'lovlar kirmaydi"
           }
         }
       },

@@ -40,7 +40,7 @@ function dueForPeriod(customer, month, cutoffDate, outstanding) {
 function addPayment(bucket, payment) {
   bucket.amount += payment.amount;
   if (payment.dailyPlanId || payment.assignmentId) bucket.plannedAmount += payment.amount;
-  else bucket.unplannedAmount += payment.amount;
+  else if (payment.type === 'installment') bucket.unplannedAmount += payment.amount;
   bucket.paymentCount++;
   bucket.customers.add(payment.customerId.toString());
   if (payment.type === 'initial') bucket.initialAmount += payment.amount;
