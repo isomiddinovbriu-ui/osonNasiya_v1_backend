@@ -171,6 +171,7 @@ function publicPayment(payment) {
     remainingBalanceAfter: payment.remainingBalanceAfter ?? null,
     method: payment.method,
     receivedBy: payment.receivedBy.toString(),
+    receivedByName: payment.receivedByName ?? null,
     receivedByRole: payment.receivedByRole ?? null,
     updatedByRole: payment.updatedByRole ?? null,
     updatedBy: payment.updatedBy?.toString() ?? null,
@@ -291,14 +292,16 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
     if (!items.length) return items;
     const rows = await payments.find({ customerId: { $in: items.map((item) => item._id) } })
       .sort({ paidAt: 1, _id: 1 }).toArray();
-    const voiderIds = [...new Set(rows.filter((row) => row.voidedBy)
-      .map((row) => row.voidedBy.toString()))].map((id) => new ObjectId(id));
-    const voiders = voiderIds.length
-      ? await users.find({ _id: { $in: voiderIds } }).project({ name: 1, login: 1 }).toArray()
+    const userIds = [...new Set(rows.flatMap((row) => [row.receivedBy, row.voidedBy])
+      .filter(Boolean).map((id) => id.toString()))].map((id) => new ObjectId(id));
+    const paymentUsers = userIds.length
+      ? await users.find({ _id: { $in: userIds } }).project({ name: 1, login: 1 }).toArray()
       : [];
-    const voiderNames = new Map(voiders.map((user) => [user._id.toString(), user.name || user.login]));
+    const receiverNames = new Map(paymentUsers.map((user) => [user._id.toString(), user.name ?? null]));
+    const voiderNames = new Map(paymentUsers.map((user) => [user._id.toString(), user.name || user.login]));
     const byCustomer = new Map();
     for (const row of rows) {
+      row.receivedByName = receiverNames.get(row.receivedBy?.toString()) ?? null;
       if (row.voidedBy) row.voidedByName = voiderNames.get(row.voidedBy.toString()) ?? null;
       const key = row.customerId.toString();
       if (!byCustomer.has(key)) byCustomer.set(key, []);

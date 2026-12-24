@@ -9499,6 +9499,11 @@
             "type": "string",
             "description": "To'lovni yozgan xodim IDsi"
           },
+          "receivedByName": {
+            "type": "string",
+            "nullable": true,
+            "description": "To'lovni qabul qilgan xodim ismi; mijoz payments tarixida receivedBy orqali olinadi, foydalanuvchi topilmasa null"
+          },
           "dailyPlanId": {
             "type": "string",
             "nullable": true,
