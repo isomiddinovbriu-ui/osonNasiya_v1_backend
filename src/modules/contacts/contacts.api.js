@@ -55,7 +55,15 @@ async function publicContact(contact, payments, now) {
   return result;
 }
 
-function registerContactRoutes(app, { authenticate, customers, contacts, payments, logger, now }) {
+async function withContactedByNames(rows, users) {
+  if (!rows.length) return rows;
+  const ids = [...new Set(rows.map((row) => row.contactedBy))].map((id) => new ObjectId(id));
+  const authors = await users.find({ _id: { $in: ids } }, { projection: { name: 1 } }).toArray();
+  const names = new Map(authors.map((user) => [user._id.toString(), user.name ?? null]));
+  return rows.map((row) => ({ ...row, contactedByName: names.get(row.contactedBy) ?? null }));
+}
+
+function registerContactRoutes(app, { authenticate, users, customers, contacts, payments, logger, now }) {
   app.post('/customers/:mijoz_id/contacts', authenticate, async (req, res) => {
     if (!hasAnyRole(res.locals.currentUser, ['org_admin', 'sotuvchi', 'yiguvchi'])) return res.status(403).json({ message: 'Bu amal uchun ruxsat yo‘q.' });
     if (!/^[1-9]\d*$/.test(req.params.mijoz_id) || !Number.isSafeInteger(Number(req.params.mijoz_id))) return res.status(400).json({ message: 'mijoz_id noto‘g‘ri.' });
@@ -94,7 +102,10 @@ function registerContactRoutes(app, { authenticate, customers, contacts, payment
         contactedAt, contactedBy: res.locals.currentUser._id,
       };
       const result = await contacts.insertOne(row);
-      return res.status(201).json({ contact: await publicContact({ ...row, _id: result.insertedId }, payments, contactedAt) });
+      const [contact] = await withContactedByNames([
+        await publicContact({ ...row, _id: result.insertedId }, payments, contactedAt),
+      ], users);
+      return res.status(201).json({ contact });
     } catch (error) {
       logger.error('Aloqa qaydini yaratishda xatolik:', error);
       return res.status(500).json({ message: 'Serverda xatolik yuz berdi.' });
@@ -115,7 +126,7 @@ function registerContactRoutes(app, { authenticate, customers, contacts, payment
         contacts.countDocuments(filter),
         contacts.find(filter).sort({ contactedAt: -1, _id: -1 }).skip((paging.page - 1) * paging.limit).limit(paging.limit).toArray(),
       ]);
-      return res.json({ contacts: await Promise.all(rows.map((row) => publicContact(row, payments, new Date(now())))), total, ...paging });
+      return res.json({ contacts: await withContactedByNames(await Promise.all(rows.map((row) => publicContact(row, payments, new Date(now())))), users), total, ...paging });
     } catch (error) {
       logger.error('Aloqa tarixini olishda xatolik:', error);
       return res.status(500).json({ message: 'Serverda xatolik yuz berdi.' });
@@ -151,7 +162,7 @@ function registerContactRoutes(app, { authenticate, customers, contacts, payment
       const byId = new Map(customerRows.map((row) => [row._id.toString(), row]));
       const items = await Promise.all(rows.map(async (row) => ({ ...await publicContact(row, payments, new Date(now())),
         customer: customerBrief(byId.get(row.customerId.toString())) })));
-      return res.json({ contacts: items, total: result?.count?.[0]?.total ?? 0,
+      return res.json({ contacts: await withContactedByNames(items, users), total: result?.count?.[0]?.total ?? 0,
         page: paging.page, limit: paging.limit, through: paging.through });
     } catch (error) {
       logger.error('Keyingi aloqalarni olishda xatolik:', error);
@@ -197,7 +208,7 @@ function registerContactRoutes(app, { authenticate, customers, contacts, payment
       const byId = new Map(customerRows.map((row) => [row._id.toString(), row]));
       const items = await Promise.all(rows.map(async (row) => ({ ...await publicContact(row, payments, new Date(now())),
         customer: customerBrief(byId.get(row.customerId.toString())) })));
-      return res.json({ contacts: items, total: result?.count?.[0]?.total ?? 0,
+      return res.json({ contacts: await withContactedByNames(items, users), total: result?.count?.[0]?.total ?? 0,
         page: paging.page, limit: paging.limit, status, today });
     } catch (error) {
       logger.error('Qo‘ng‘iroqlar ro‘yxatini olishda xatolik:', error);
@@ -231,7 +242,7 @@ function registerContactRoutes(app, { authenticate, customers, contacts, payment
       const customerRows = rows.length ? await customers.find({ _id: { $in: rows.map((row) => row.customerId) } })
         .project({ name: 1, phoneNumber: 1, address: 1, assignedTo: 1 }).toArray() : [];
       const byId = new Map(customerRows.map((row) => [row._id.toString(), row]));
-      return res.json({ contacts: rows.map(({ customerId, ...contact }) => ({ ...contact, customer: customerBrief(byId.get(customerId.toString())) })),
+      return res.json({ contacts: await withContactedByNames(rows.map(({ customerId, ...contact }) => ({ ...contact, customer: customerBrief(byId.get(customerId.toString())) })), users),
         total, ...paging });
     } catch (error) {
       logger.error('Bajarilmagan va’dalarni olishda xatolik:', error);

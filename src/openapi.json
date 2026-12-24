@@ -9890,12 +9890,14 @@
         }
       },
       "Contact": {
-        "type": "object", "required": ["id", "mijoz_id", "outcome", "note", "contactedAt", "contactedBy", "nextContactDate", "promisedDate", "promisedAmount", "promiseStatus", "paidTowardPromise"],
+        "type": "object", "required": ["id", "mijoz_id", "outcome", "note", "contactedAt", "contactedBy", "contactedByName", "nextContactDate", "promisedDate", "promisedAmount", "promiseStatus", "paidTowardPromise"],
         "properties": {
           "id": { "type": "string" }, "mijoz_id": { "type": "integer" },
           "outcome": { "type": "string", "enum": ["reached", "no_answer"] },
           "note": { "type": "string" }, "contactedAt": { "type": "string", "format": "date-time" },
-          "contactedBy": { "type": "string" }, "nextContactDate": { "type": "string", "format": "date", "nullable": true },
+          "contactedBy": { "type": "string" },
+          "contactedByName": { "type": "string", "nullable": true, "description": "Aloqa qaydini yaratgan foydalanuvchi ismi; foydalanuvchi topilmasa null" },
+          "nextContactDate": { "type": "string", "format": "date", "nullable": true },
           "promisedDate": { "type": "string", "format": "date", "nullable": true },
           "promisedAmount": { "type": "integer", "nullable": true },
           "promiseStatus": { "type": "string", "enum": ["pending", "fulfilled", "broken"], "nullable": true },

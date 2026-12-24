@@ -86,7 +86,7 @@ function createApp({ organizations, users, loginRequests, refreshSessions, regio
   registerUserRoutes(app, { users, customers, products, productNotifications, regionNotifications, customerNotifications, auditLogs, authenticate, requireOrgAdmin, imageStorage, logger, now });
   registerRegionRoutes(app, { regions, customers, dailyPlans, assignments, auditLogs, regionNotifications, users, authenticate, requireOrgAdmin, logger, now });
   registerCustomerRoutes(app, { authenticate, users, customers, payments, paymentApps, paymentRequests, paymentVoidRequests, paymentNotifications, paymentEditNotifications, customerNotifications, dailyPlanNotifications, dailyPlans, assignments, assignmentEvents, assignmentNotifications, auditLogs, counters, regions, productCategories, products, jwtSecret, logger, now });
-  if (contacts) registerContactRoutes(app, { authenticate, customers, contacts, payments, logger, now });
+  if (contacts) registerContactRoutes(app, { authenticate, users, customers, contacts, payments, logger, now });
   registerWorklistRoutes(app, { authenticate, customers, payments, logger, now });
   if (dailyPlans) registerDailyPlanRoutes(app, { authenticate, dailyPlans, regions, customers, users, dailyPlanNotifications, logger, now });
   if (assignments) registerAssignmentRoutes(app, { assignments, assignmentEvents, assignmentNotifications, users, regions, payments, authenticate, requireOrgAdmin, now, logger });
