@@ -4559,13 +4559,22 @@
           "Contacts"
         ],
         "summary": "Qo'ng'iroq qilinishi kerak bo'lgan mijozlar",
-        "description": "Har mijozning faqat oxirgi aloqa qaydidagi nextContactDate olinadi. Sana bo'lmagan qaydlar kirmaydi. due bugun va o'tgan kunlar, upcoming kelajakdagi kunlar, all barcha sanalar. Sana va outcome filtrlari oxirgi qaydga qo'llanadi.",
+        "description": "Har mijozning faqat oxirgi aloqa qaydidagi nextContactDate olinadi. Sana bo'lmagan qaydlar kirmaydi. due bugun va o'tgan kunlar, upcoming kelajakdagi kunlar, all barcha sanalar. Sana, outcome va contactedBy filtrlari oxirgi qaydga qo'llanadi.",
         "security": [
           {
             "bearerAuth": []
           }
         ],
         "parameters": [
+          {
+            "name": "contactedBy",
+            "in": "query",
+            "description": "Aloqa qaydini yaratgan xodim IDsi (mijozga mas'ul assignedTo dan mustaqil)",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{24}$"
+            }
+          },
           {
             "name": "status",
             "in": "query",
@@ -4675,6 +4684,15 @@
           }
         ],
         "parameters": [
+          {
+            "name": "contactedBy",
+            "in": "query",
+            "description": "Aloqa qaydini yaratgan xodim IDsi (mijozga mas'ul assignedTo dan mustaqil)",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{24}$"
+            }
+          },
           {
             "name": "assignedTo",
             "in": "query",

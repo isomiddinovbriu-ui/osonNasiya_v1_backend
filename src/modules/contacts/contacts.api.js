@@ -174,11 +174,12 @@ function registerContactRoutes(app, { authenticate, users, customers, contacts, 
     if (!hasAnyRole(res.locals.currentUser, ['org_admin', 'sotuvchi', 'yiguvchi'])) return res.status(403).json({ message: 'Bu amal uchun ruxsat yo‘q.' });
     let paging;
     try {
-      paging = pagination(req.query, ['page', 'limit', 'status', 'from', 'to', 'assignedTo', 'outcome']);
+      paging = pagination(req.query, ['page', 'limit', 'status', 'from', 'to', 'assignedTo', 'outcome', 'contactedBy']);
       if (req.query.status !== undefined && !['due', 'upcoming', 'all'].includes(req.query.status)) throw new Error('status noto‘g‘ri.');
       if (req.query.from !== undefined && !validDay(req.query.from)) throw new Error('from YYYY-MM-DD formatida bo‘lishi kerak.');
       if (req.query.to !== undefined && !validDay(req.query.to)) throw new Error('to YYYY-MM-DD formatida bo‘lishi kerak.');
       if (req.query.from && req.query.to && req.query.from > req.query.to) throw new Error('from to sanasidan keyin bo‘lmasligi kerak.');
+      if (req.query.contactedBy !== undefined && !/^[0-9a-fA-F]{24}$/.test(req.query.contactedBy)) throw new Error('contactedBy noto‘g‘ri.');
       if (req.query.assignedTo !== undefined && !/^[0-9a-fA-F]{24}$/.test(req.query.assignedTo)) throw new Error('assignedTo noto‘g‘ri.');
       if (req.query.outcome !== undefined && !['reached', 'no_answer'].includes(req.query.outcome)) throw new Error('outcome noto‘g‘ri.');
     } catch (error) { return res.status(400).json({ message: error.message }); }
@@ -197,7 +198,7 @@ function registerContactRoutes(app, { authenticate, users, customers, contacts, 
         { $sort: { contactedAt: -1, _id: -1 } },
         { $group: { _id: '$customerId', contact: { $first: '$$ROOT' } } },
         { $replaceRoot: { newRoot: '$contact' } },
-        { $match: { nextContactDate: dateFilter, ...(req.query.outcome ? { outcome: req.query.outcome } : {}) } },
+        { $match: { ...(req.query.contactedBy ? { contactedBy: new ObjectId(req.query.contactedBy) } : {}), nextContactDate: dateFilter, ...(req.query.outcome ? { outcome: req.query.outcome } : {}) } },
         { $sort: { nextContactDate: 1, contactedAt: 1, _id: 1 } },
         { $facet: { count: [{ $count: 'total' }], rows: [{ $skip: (paging.page - 1) * paging.limit }, { $limit: paging.limit }] } },
       ];
@@ -220,12 +221,14 @@ function registerContactRoutes(app, { authenticate, users, customers, contacts, 
     if (!hasAnyRole(res.locals.currentUser, ['org_admin', 'sotuvchi', 'yiguvchi'])) return res.status(403).json({ message: 'Bu amal uchun ruxsat yo‘q.' });
     let paging;
     try {
-      paging = pagination(req.query, ['page', 'limit', 'assignedTo']);
+      paging = pagination(req.query, ['page', 'limit', 'assignedTo', 'contactedBy']);
+      if (req.query.contactedBy !== undefined && !/^[0-9a-fA-F]{24}$/.test(req.query.contactedBy)) throw new Error('contactedBy noto‘g‘ri.');
       if (req.query.assignedTo !== undefined && !/^[0-9a-fA-F]{24}$/.test(req.query.assignedTo)) throw new Error('assignedTo noto‘g‘ri.');
     } catch (error) { return res.status(400).json({ message: error.message }); }
     try {
       const nowDate = new Date(now());
-      const filter = { promisedDate: { $lt: localDay(nowDate) } };
+      const filter = { promisedDate: { $lt: localDay(nowDate) },
+        ...(req.query.contactedBy ? { contactedBy: new ObjectId(req.query.contactedBy) } : {}) };
       if (req.query.assignedTo) {
         const assigned = await customers.find({ assignedTo: new ObjectId(req.query.assignedTo) }).project({ _id: 1 }).toArray();
         filter.customerId = { $in: assigned.map((row) => row._id) };
