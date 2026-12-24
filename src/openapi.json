@@ -9795,6 +9795,11 @@
           "createdBy": {
             "type": "string"
           },
+          "createdByName": {
+            "type": "string",
+            "nullable": true,
+            "description": "GET /customers/{mijoz_id} javobida mijozni yaratgan foydalanuvchining ismi; foydalanuvchi topilmasa null"
+          },
           "createdByRole": {
             "type": "string",
             "enum": [

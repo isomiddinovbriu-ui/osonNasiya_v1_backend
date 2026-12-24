@@ -493,7 +493,11 @@ function registerCustomerRoutes(app, { authenticate, users, customers, payments,
     try {
       const customer = await customers.findOne({ mijoz_id: Number(req.params.mijoz_id) });
       if (!customer) return res.status(404).json({ message: 'Mijoz topilmadi.' });
-      return res.json({ customer: publicCustomer((await withPayments([customer]))[0]) });
+      const [hydrated, creator] = await Promise.all([
+        withPayments([customer]),
+        users.findOne({ _id: customer.createdBy }, { projection: { name: 1 } }),
+      ]);
+      return res.json({ customer: { ...publicCustomer(hydrated[0]), createdByName: creator?.name ?? null } });
     } catch (error) {
       logger.error('Mijozni olishda xatolik:', error);
       return res.status(500).json({ message: 'Serverda xatolik yuz berdi.' });
